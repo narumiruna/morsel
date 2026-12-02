@@ -43,7 +43,7 @@
     "vega-lite": "6.5.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
     "@redocly/cli": "2.82.0",
     "@testing-library/jest-dom": "8.0.0",
