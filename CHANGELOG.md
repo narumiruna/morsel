@@ -1,5 +1,15 @@
 # @narumitw/morsel
 
+## 0.6.0
+
+### Minor Changes
+
+- 6b23381: Let each account choose PostgreSQL, Amazon S3 or Cloudflare R2 for new shares in the web UI. Set `ENCRYPTION_KEY` on the server to enable S3 and R2.
+
+### Patch Changes
+
+- a1d0907: Update the diagram viewer to 0.5.0. Keep the classic toolbar and expose keyboard instructions separately from diagram and chart names.
+
 ## 0.5.0
 
 ### Minor Changes
