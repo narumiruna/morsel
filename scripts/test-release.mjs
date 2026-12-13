@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
   chmod,
   copyFile,
@@ -12,15 +12,13 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { delimiter, join } from "node:path"
+import { delimiter, dirname, join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { runInNewContext } from "node:vm"
-import { runChangeset } from "./changeset.mjs"
 import { publishRepository } from "./release.mjs"
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url))
-const name = "@narumitw/morsel"
 const workspaceNames = ["client", "viewer"]
 const gitEnvironment = {
   ...process.env,
@@ -47,38 +45,22 @@ function git(root, ...args) {
 async function fixture(t, version = "0.0.1") {
   const root = await mkdtemp(join(tmpdir(), "morsel-release-test-"))
   t.after(() => rm(root, { recursive: true, force: true }))
-  await mkdir(join(root, ".changeset"))
-  await copyFile(
-    join(repositoryRoot, ".changeset/config.json"),
-    join(root, ".changeset/config.json"),
-  )
-  await writeFile(join(root, ".changeset/README.md"), "# Repository Changesets\n")
-  const pkg = { name, version, private: true, workspaces: ["packages/*"] }
-  const packages = {
-    "": pkg,
-    "node_modules/unrelated": {
-      version: "2.0.0",
-      resolved: "https://registry.example.invalid/unrelated/-/unrelated-2.0.0.tgz",
-      integrity: "sha512-preserved",
-    },
+  for (const path of [
+    ".changenote/config.json",
+    ".changenote/README.md",
+    "scripts/check-release-lock.mjs",
+    ...workspaceNames.map((workspace) => `packages/${workspace}/package.json`),
+  ]) {
+    await mkdir(dirname(join(root, path)), { recursive: true })
+    await copyFile(join(repositoryRoot, path), join(root, path))
   }
-  for (const workspace of workspaceNames) {
-    const path = `packages/${workspace}`
-    await mkdir(join(root, path), { recursive: true })
-    const workspacePackage = {
-      name: `@narumitw/morsel-${workspace}`,
-      version: "0.1.0",
-      private: workspace === "viewer",
-      ...(workspace === "viewer" ? { dependencies: { unrelated: "2.0.0" } } : {}),
-    }
-    await writeFile(join(root, path, "package.json"), JSON.stringify(workspacePackage))
-    packages[path] = workspacePackage
-  }
+  const pkg = await json(join(repositoryRoot, "package.json"))
+  const lock = await json(join(repositoryRoot, "package-lock.json"))
+  pkg.version = version
+  lock.version = version
+  lock.packages[""].version = version
   await writeFile(join(root, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`)
-  await writeFile(
-    join(root, "package-lock.json"),
-    `${JSON.stringify({ name, version, lockfileVersion: 3, requires: true, packages }, null, 2)}\n`,
-  )
+  await writeFile(join(root, "package-lock.json"), `${JSON.stringify(lock, null, 2)}\n`)
   await writeFile(join(root, "CHANGELOG.md"), `# Morsel\n\n## ${version}\n\nInitial release.\n`)
   git(root, "init", "--quiet", "--initial-branch=main")
   git(
@@ -88,28 +70,44 @@ async function fixture(t, version = "0.0.1") {
     "package.json",
     "package-lock.json",
     "CHANGELOG.md",
-    ".changeset",
+    ".changenote",
+    "scripts/check-release-lock.mjs",
     "packages",
   )
   git(root, "commit", "--quiet", "-m", "test: initialize release fixture")
   return root
 }
 
-async function add(root, type, summary = `Repository ${type} change.`, target) {
-  return runChangeset(["add", type, summary, ...(target ? ["--package", target] : [])], root)
+function run(root, command, ...args) {
+  return execFileSync(command, args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim()
 }
 
-test("changesets default to the repository and status does not write files", async (t) => {
+function add(root, bump, summary = `Repository ${bump} change.`, target = "morsel") {
+  return run(root, "changenote", "add", `--${bump}`, target, "--message", summary)
+}
+
+function status(root) {
+  return JSON.parse(run(root, "changenote", "status"))
+}
+
+function versionRepository(root) {
+  return JSON.parse(run(root, "npm", "run", "--silent", "release:version"))
+}
+
+test("changenote plans only the repository and status does not write files", async (t) => {
   const root = await fixture(t)
-  assert.match(await add(root, "patch"), /^Created \.changeset\/.+\.md$/)
+  assert.match(add(root, "patch"), /\.changenote\/.+\.md$/)
   const before = git(root, "status", "--porcelain")
-  const plan = JSON.parse(await runChangeset(["status"], root))
-  assert.equal(plan.changesets.length, 1)
-  assert.deepEqual(plan.changesets[0].releases, [{ name, type: "patch" }])
-  assert.equal(plan.releases.length, 1)
-  assert.equal(plan.releases[0].name, name)
-  assert.equal(plan.releases[0].oldVersion, "0.0.1")
-  assert.equal(plan.releases[0].newVersion, "0.0.2")
+  assert.deepEqual(status(root), [
+    {
+      package: "morsel",
+      old_version: "0.0.1",
+      version: "0.0.2",
+      bump: "patch",
+      tag: "v0.0.2",
+      notes: ["Repository patch change."],
+    },
+  ])
   assert.equal(git(root, "status", "--porcelain"), before)
 })
 
@@ -123,186 +121,56 @@ for (const [types, version] of [
   test(`${types.join(" + ")} versions the repository once as ${version}`, async (t) => {
     const root = await fixture(t)
     const before = await json(join(root, "package-lock.json"))
-    const workspaces = await Promise.all(
-      workspaceNames.map((workspace) =>
-        readFile(join(root, `packages/${workspace}/package.json`), "utf8"),
-      ),
-    )
-    for (const [index, type] of types.entries()) await add(root, type, `Change ${index}: ${type}.`)
-    git(root, "add", "--", ".changeset")
-    git(root, "commit", "--quiet", "-m", "test: add repository changesets")
+    for (const [index, type] of types.entries()) add(root, type, `Change ${index}: ${type}.`)
+    git(root, "add", "--", ".changenote")
+    git(root, "commit", "--quiet", "-m", "test: add repository change notes")
     const head = git(root, "rev-parse", "HEAD")
 
-    assert.equal(await runChangeset(["version"], root), `Versioned repository: v${version}`)
+    const plan = status(root)
+    assert.deepEqual(versionRepository(root), plan)
+    assert.equal(plan.length, 1)
+    assert.equal(plan[0].tag, `v${version}`)
     assert.equal((await json(join(root, "package.json"))).version, version)
     before.version = version
     before.packages[""].version = version
     assert.deepEqual(await json(join(root, "package-lock.json")), before)
     const changelog = await readFile(join(root, "CHANGELOG.md"), "utf8")
+    assert.ok(changelog.includes(`## ${version}\n`))
     assert.ok(changelog.indexOf(`## ${version}\n`) < changelog.indexOf("## 0.0.1\n"))
     for (const [index, type] of types.entries())
       assert.ok(changelog.includes(`Change ${index}: ${type}.`))
-    assert.deepEqual((await readdir(join(root, ".changeset"))).sort(), ["README.md", "config.json"])
-    assert.deepEqual(JSON.parse(await runChangeset(["status"], root)).releases, [])
-    for (const [index, workspace] of workspaceNames.entries()) {
-      assert.equal(
-        await readFile(join(root, `packages/${workspace}/package.json`), "utf8"),
-        workspaces[index],
-      )
-      assert.deepEqual(await readdir(join(root, `packages/${workspace}`)), ["package.json"])
-    }
+    assert.deepEqual((await readdir(join(root, ".changenote"))).sort(), [
+      "README.md",
+      "config.json",
+    ])
+    assert.deepEqual(status(root), [])
+    assert.equal(git(root, "status", "--porcelain", "--", "packages"), "")
     assert.equal(git(root, "rev-parse", "HEAD"), head)
     assert.equal(git(root, "tag", "--list"), "")
-    await assert.rejects(runChangeset(["version"], root), /No unreleased repository changesets/)
   })
 }
 
-test("empty releases and unsupported arguments do not change files", async (t) => {
+test("no pending notes leaves release files unchanged", async (t) => {
   const root = await fixture(t)
-  assert.deepEqual(JSON.parse(await runChangeset(["status"], root)).releases, [])
-  await assert.rejects(runChangeset(["version"], root), /No unreleased repository changesets/)
-  for (const args of [
-    ["add", "patch"],
-    ["add", "patch", "  "],
-    ["add", "invalid", "Summary"],
-    ["add", "patch", "Summary", "--package"],
-    ["add", "patch", "--package", name],
-    ["add", "patch", "Summary", "--package", name, "--package", name],
-    ["add", "patch", "Summary", "--unknown", name],
-    ["status", "--unexpected"],
-    ["version", "--unexpected"],
-    ["publish"],
-    ["tag"],
-  ]) {
-    await assert.rejects(runChangeset(args, root), /npm run changeset/)
-  }
+  assert.deepEqual(status(root), [])
+  assert.deepEqual(versionRepository(root), [])
   assert.equal(git(root, "status", "--porcelain"), "")
 })
 
-test("a mixed root and workspace changeset is rejected before any writes", async (t) => {
+test("only morsel notes can be created or consumed", async (t) => {
   const root = await fixture(t)
-  const path = join(root, ".changeset/invalid.md")
-  await writeFile(
-    path,
-    `---\n"${name}": patch\n"@narumitw/morsel-client": minor\n---\n\nInvalid target.\n`,
-  )
+  for (const target of ["client", "viewer", "@narumitw/morsel-client", "@narumitw/morsel-viewer"]) {
+    assert.throws(() => add(root, "patch", "Invalid target.", target), /unknown package/)
+  }
+  assert.equal(git(root, "status", "--porcelain"), "")
+  const path = join(root, ".changenote/invalid.md")
+  const note = "---\nmorsel: patch\nviewer: minor\n---\n\nInvalid target.\n"
+  await writeFile(path, note)
   const before = git(root, "status", "--porcelain")
-  for (const command of ["status", "version"]) {
-    await assert.rejects(runChangeset([command], root), /must target only @narumitw\/morsel/)
-  }
+  assert.throws(() => status(root), /unknown package viewer/)
+  assert.throws(() => versionRepository(root), /unknown package viewer/)
   assert.equal(git(root, "status", "--porcelain"), before)
-  assert.equal((await json(join(root, "package.json"))).version, "0.0.1")
-  assert.ok((await readFile(path, "utf8")).includes("Invalid target."))
-})
-
-test("an invalid lockfile is rejected before consuming changesets", async (t) => {
-  const root = await fixture(t)
-  await add(root, "patch")
-  await writeFile(join(root, "package-lock.json"), "{}\n")
-  const before = await readdir(join(root, ".changeset"))
-  await assert.rejects(runChangeset(["version"], root), /must describe the repository root/)
-  assert.deepEqual(await readdir(join(root, ".changeset")), before)
-  assert.equal((await json(join(root, "package.json"))).version, "0.0.1")
-})
-
-test("configuration errors fail before generating a changeset", async (t) => {
-  const root = await fixture(t)
-  await writeFile(
-    join(root, ".changeset/config.json"),
-    JSON.stringify({ privatePackages: { version: false, tag: true } }),
-  )
-  await assert.rejects(add(root, "patch"), /privatePackages/)
-  assert.deepEqual((await readdir(join(root, ".changeset"))).sort(), ["README.md", "config.json"])
-})
-
-for (const target of [undefined, name]) {
-  test(`CLI invocation from a workspace targets ${target ?? "the repository root"}`, async (t) => {
-    const root = await fixture(t)
-    await mkdir(join(root, "scripts"))
-    const script = join(root, "scripts/changeset.mjs")
-    await copyFile(join(repositoryRoot, "scripts/changeset.mjs"), script)
-    await symlink(join(repositoryRoot, "node_modules"), join(root, "node_modules"), "dir")
-    const result = spawnSync(
-      process.execPath,
-      [script, "add", "patch", "Run from viewer.", ...(target ? ["--package", target] : [])],
-      {
-        cwd: join(root, "packages/viewer"),
-        encoding: "utf8",
-      },
-    )
-    assert.equal(result.status, 0, result.stderr)
-    const plan = JSON.parse(await runChangeset(["status"], root))
-    assert.deepEqual(plan.changesets[0].releases, [{ name: target ?? name, type: "patch" }])
-    assert.deepEqual(await readdir(join(root, "packages/viewer")), ["package.json"])
-  })
-}
-
-for (const target of [
-  "@narumitw/morsel-client",
-  "@narumitw/morsel-viewer",
-  "@narumitw/diagram-viewer",
-  "@unknown/package",
-]) {
-  test(`add rejects ${target} before writing a changeset`, async (t) => {
-    const root = await fixture(t)
-    await assert.rejects(add(root, "patch", "Invalid target.", target), /Unknown release target/)
-    assert.equal(git(root, "status", "--porcelain"), "")
-    await writeFile(
-      join(root, ".changeset/invalid.md"),
-      `---\n"${target}": patch\n---\n\nInvalid target.\n`,
-    )
-    const before = git(root, "status", "--porcelain")
-    for (const command of ["status", "version"]) {
-      await assert.rejects(runChangeset([command], root), /must target only @narumitw\/morsel/)
-    }
-    assert.equal(git(root, "status", "--porcelain"), before)
-  })
-}
-
-test("lock sync changes only dependency ranges updated by a root release", async (t) => {
-  const root = await fixture(t)
-  const path = join(root, "packages/viewer/package.json")
-  const viewer = await json(path)
-  viewer.dependencies[name] = "0.0.1"
-  const otherDependencyTypes = ["devDependencies", "peerDependencies", "optionalDependencies"]
-  for (const dependencyType of otherDependencyTypes) {
-    viewer[dependencyType] = { [name]: "~0.0.1" }
-  }
-  await writeFile(path, JSON.stringify(viewer))
-  const lockPath = join(root, "package-lock.json")
-  const lock = await json(lockPath)
-  lock.packages["packages/viewer"] = {
-    ...viewer,
-    license: "preserved",
-    dependencies: { ...viewer.dependencies, "lock-only-metadata": "3.0.0" },
-  }
-  await writeFile(lockPath, JSON.stringify(lock))
-  await add(root, "patch")
-  const before = git(root, "status", "--porcelain")
-  const plan = JSON.parse(await runChangeset(["status"], root))
-  assert.deepEqual(
-    plan.releases.map(({ name, type, oldVersion, newVersion }) => ({
-      name,
-      type,
-      oldVersion,
-      newVersion,
-    })),
-    [
-      { name, type: "patch", oldVersion: "0.0.1", newVersion: "0.0.2" },
-      { name: "@narumitw/morsel-viewer", type: "none", oldVersion: "0.1.0", newVersion: "0.1.0" },
-    ],
-  )
-  assert.equal(git(root, "status", "--porcelain"), before)
-  assert.equal(await runChangeset(["version"], root), "Versioned repository: v0.0.2")
-  lock.version = "0.0.2"
-  lock.packages[""].version = "0.0.2"
-  lock.packages["packages/viewer"].dependencies[name] = "0.0.2"
-  for (const dependencyType of otherDependencyTypes) {
-    lock.packages["packages/viewer"][dependencyType][name] = "~0.0.2"
-  }
-  assert.deepEqual(await json(lockPath), lock)
-  assert.equal((await json(path)).version, "0.1.0")
-  assert.deepEqual(await readdir(join(root, "packages/viewer")), ["package.json"])
+  assert.equal(await readFile(path, "utf8"), note)
 })
 
 for (const [description, corrupt] of [
@@ -347,25 +215,22 @@ for (const [description, corrupt] of [
   [
     "wrong dependency",
     (lock) => {
-      lock.packages["packages/viewer"].dependencies.unrelated = "9.0.0"
+      lock.packages[""].devDependencies.semver = "9.0.0"
     },
   ],
 ]) {
   test(`${description} lock metadata fails before any release files change`, async (t) => {
     const root = await fixture(t)
-    await add(root, "patch")
+    add(root, "patch")
     const path = join(root, "package-lock.json")
     const lock = await json(path)
     corrupt(lock)
-    await writeFile(path, JSON.stringify(lock))
+    await writeFile(path, `${JSON.stringify(lock, null, 2)}\n`)
     const before = git(root, "diff")
-    const changesets = await readdir(join(root, ".changeset"))
-    await assert.rejects(
-      runChangeset(["version"], root),
-      /package-lock\.json must (match|describe)/,
-    )
+    const notes = await readdir(join(root, ".changenote"))
+    assert.throws(() => versionRepository(root), /package-lock\.json must (match|describe)/)
     assert.equal(git(root, "diff"), before)
-    assert.deepEqual(await readdir(join(root, ".changeset")), changesets)
+    assert.deepEqual(await readdir(join(root, ".changenote")), notes)
     assert.deepEqual(await readdir(join(root, "packages/viewer")), ["package.json"])
   })
 }
@@ -435,9 +300,6 @@ test("publication creates only the root tag without changing package versions", 
     ["git", "push", "origin", "refs/tags/v0.0.2"],
   ])
   assert.equal(git(root, "status", "--porcelain"), "")
-  for (const workspace of workspaceNames) {
-    assert.equal((await json(join(root, "packages", workspace, "package.json"))).version, "0.1.0")
-  }
 })
 
 test("publication supports a repository with no stable tags", async (t) => {
@@ -458,10 +320,10 @@ test("completed publication is a no-op, including repeated main pushes", async (
   assert.deepEqual(await command.writes(), [])
 })
 
-test("pending changesets are left for the action's version PR", async (t) => {
+test("pending change notes are left for the action's version PR", async (t) => {
   const root = await fixture(t, "0.0.2")
-  await add(root, "patch")
-  await add(root, "minor")
+  add(root, "patch")
+  add(root, "minor")
   const before = git(root, "status", "--porcelain")
   const command = await publication(t, root)
   assert.equal(await command.run(), null)
@@ -471,9 +333,9 @@ test("pending changesets are left for the action's version PR", async (t) => {
 })
 
 for (const released of [true, false]) {
-  test(`an outdated root with pending changesets cannot bypass ${released ? "published" : "unreleased"} tags`, async (t) => {
+  test(`an outdated root with pending change notes cannot bypass ${released ? "published" : "unreleased"} tags`, async (t) => {
     const root = await fixture(t, "0.0.1")
-    await add(root, "patch")
+    add(root, "patch")
     const before = git(root, "status", "--porcelain")
     const command = await publication(t, root, {
       tags: ["v0.1.0"],
@@ -490,9 +352,11 @@ for (const released of [true, false]) {
   })
 }
 
-test("an invalid stable root with pending changesets cannot bypass recovery", async (t) => {
-  const root = await fixture(t, "0.1.1-beta.1")
-  await add(root, "patch")
+test("an invalid stable root with pending change notes cannot bypass recovery", async (t) => {
+  const root = await fixture(t)
+  add(root, "patch")
+  const path = join(root, "package.json")
+  await writeFile(path, JSON.stringify({ ...(await json(path)), version: "0.1.1-beta.1" }))
   const before = git(root, "status", "--porcelain")
   const command = await publication(t, root, { tags: ["v0.1.0"], releasedTags: [] })
   await assert.rejects(command.run(), /stable semantic version/)
@@ -506,45 +370,34 @@ test("an invalid stable root with pending changesets cannot bypass recovery", as
 
 test("an equal baseline permits only a root patch version PR", async (t) => {
   const root = await fixture(t, "0.1.0")
-  await add(root, "patch")
-  git(root, "add", "--", ".changeset")
+  add(root, "patch")
+  git(root, "add", "--", ".changenote")
   git(root, "commit", "--quiet", "-m", "test: add patch to published baseline")
   const head = git(root, "rev-parse", "HEAD")
-  const lockfile = await json(join(root, "package-lock.json"))
-  const workspaces = await Promise.all(
-    workspaceNames.map((workspace) =>
-      readFile(join(root, `packages/${workspace}/package.json`), "utf8"),
-    ),
-  )
   const command = await publication(t, root, { tags: ["v0.1.0"], releasedTags: ["v0.1.0"] })
   assert.equal(await command.run(), null)
-  const plan = JSON.parse(await runChangeset(["status"], root))
-  assert.equal(plan.releases.length, 1)
-  assert.equal(plan.releases[0].name, name)
-  assert.equal(plan.releases[0].oldVersion, "0.1.0")
-  assert.equal(plan.releases[0].newVersion, "0.1.1")
-  assert.equal(await runChangeset(["version"], root), "Versioned repository: v0.1.1")
+  const plan = status(root)
+  assert.equal(plan.length, 1)
+  assert.equal(plan[0].package, "morsel")
+  assert.equal(plan[0].old_version, "0.1.0")
+  assert.equal(plan[0].version, "0.1.1")
+  assert.deepEqual(versionRepository(root), plan)
   assert.equal((await json(join(root, "package.json"))).version, "0.1.1")
-  lockfile.version = "0.1.1"
-  lockfile.packages[""].version = "0.1.1"
-  assert.deepEqual(await json(join(root, "package-lock.json")), lockfile)
-  for (const [index, workspace] of workspaceNames.entries()) {
-    assert.equal(
-      await readFile(join(root, `packages/${workspace}/package.json`), "utf8"),
-      workspaces[index],
-    )
-    assert.deepEqual(await readdir(join(root, `packages/${workspace}`)), ["package.json"])
-  }
-  assert.deepEqual((await readdir(join(root, ".changeset"))).sort(), ["README.md", "config.json"])
+  assert.deepEqual(status(root), [])
+  assert.equal(git(root, "status", "--porcelain", "--", "packages"), "")
   assert.deepEqual(await command.writes(), [])
   assert.equal(git(root, "rev-parse", "HEAD"), head)
   assert.equal(git(root, "tag", "--list"), "")
+
+  git(root, "add", "--", "package.json", "package-lock.json", "CHANGELOG.md", ".changenote")
+  git(root, "commit", "--quiet", "-m", "chore(release): version repository")
+  assert.equal(await command.run(), "v0.1.1")
 })
 
-test("a retry recovers an unreleased tag before processing newer changesets", async (t) => {
+test("a retry recovers an unreleased tag before processing newer change notes", async (t) => {
   const root = await fixture(t, "0.0.3")
-  await add(root, "minor")
-  const before = await readdir(join(root, ".changeset"))
+  add(root, "minor")
+  const before = await readdir(join(root, ".changenote"))
   const command = await publication(t, root, { tags: ["v0.0.2", "v0.0.1"] })
   assert.equal(await command.run(), "v0.0.2")
   assert.deepEqual(await command.writes(), [])
@@ -554,21 +407,21 @@ test("a retry recovers an unreleased tag before processing newer changesets", as
     ),
     ["git", "merge-base", "--is-ancestor", "v0.0.2^{commit}", "HEAD"],
   )
-  assert.deepEqual(await readdir(join(root, ".changeset")), before)
+  assert.deepEqual(await readdir(join(root, ".changenote")), before)
 })
 
-test("recovery still permits a root-only version PR for pending changesets", async (t) => {
+test("recovery still permits a root-only version PR for pending change notes", async (t) => {
   const root = await fixture(t, "0.0.2")
-  await add(root, "minor")
-  git(root, "add", "--", ".changeset")
+  add(root, "minor")
+  git(root, "add", "--", ".changenote")
   git(root, "commit", "--quiet", "-m", "test: add pending release during recovery")
   const command = await publication(t, root, { tags: ["v0.0.2", "v0.0.1"] })
   const tag = await command.run()
   assert.equal(tag, "v0.0.2")
-  assert.equal(await runChangeset(["version"], root), "Versioned repository: v0.1.0")
+  assert.equal(versionRepository(root)[0].version, "0.1.0")
   assert.equal((await json(join(root, "package.json"))).version, "0.1.0")
   assert.deepEqual(await command.writes(), [])
-  assert.deepEqual((await readdir(join(root, ".changeset"))).sort(), ["README.md", "config.json"])
+  assert.deepEqual((await readdir(join(root, ".changenote"))).sort(), ["README.md", "config.json"])
 })
 
 for (const [description, version, state, expected] of [
@@ -585,22 +438,27 @@ for (const [description, version, state, expected] of [
   })
 }
 
-test("publication requires a matching root changelog entry", async (t) => {
-  const root = await fixture(t, "0.0.2")
-  await writeFile(join(root, "CHANGELOG.md"), "# Morsel\n\n## 0.0.1\n")
-  const command = await publication(t, root)
-  await assert.rejects(command.run(), /CHANGELOG.md must contain/)
-  assert.deepEqual(await command.writes(), [])
-})
+for (const [description, entries] of [
+  ["missing", "## 0.0.1\n\nInitial release."],
+  ["duplicate", "## 0.0.2\n\nFirst.\n\n## 0.0.2\n\nSecond."],
+]) {
+  test(`publication rejects a ${description} root changelog entry`, async (t) => {
+    const root = await fixture(t, "0.0.2")
+    await writeFile(join(root, "CHANGELOG.md"), `# Morsel\n\n${entries}\n`)
+    const command = await publication(t, root)
+    await assert.rejects(command.run(), /expected exactly one changelog entry/)
+    assert.deepEqual(await command.writes(), [])
+  })
+}
 
-test("publication rejects workspace changesets without creating tags", async (t) => {
+test("publication rejects workspace notes without creating tags", async (t) => {
   const root = await fixture(t, "0.0.2")
   await writeFile(
-    join(root, ".changeset/invalid.md"),
+    join(root, ".changenote/invalid.md"),
     '---\n"@narumitw/morsel-client": patch\n---\n\nWrong release target.\n',
   )
   const command = await publication(t, root)
-  await assert.rejects(command.run(), /must target only @narumitw\/morsel/)
+  await assert.rejects(command.run(), /unknown package @narumitw\/morsel-client/)
   assert.deepEqual(await command.writes(), [])
 })
 
@@ -629,10 +487,7 @@ for (const [version, expected] of [
 ]) {
   test(`release CLI emits the correct job output for ${version}`, async (t) => {
     const root = await fixture(t, version)
-    await mkdir(join(root, "scripts"))
-    for (const filename of ["release.mjs", "changeset.mjs"]) {
-      await copyFile(join(repositoryRoot, "scripts", filename), join(root, "scripts", filename))
-    }
+    await copyFile(join(repositoryRoot, "scripts/release.mjs"), join(root, "scripts/release.mjs"))
     await symlink(join(repositoryRoot, "node_modules"), join(root, "node_modules"), "dir")
     const command = await publication(t, root)
     const output = join(root, "output")
@@ -647,22 +502,23 @@ for (const [version, expected] of [
   })
 }
 
-test("workflow uses Changesets Action for version PRs before the existing deployment chain", async () => {
+test("workflow uses changenote for version PRs before the existing deployment chain", async () => {
   const workflow = await readFile(join(repositoryRoot, ".github/workflows/release.yml"), "utf8")
   const publish = workflow.split("\n  publish:\n")[1]?.split(/\n {2}[\w-]+:\n/)[0]
   assert.ok(publish, "Publish must retain the repository publication job")
   assert.match(publish, /if: github.ref == 'refs\/heads\/main'/)
   assert.match(publish, /node-version: 26/)
   assert.match(publish, /permissions:\n {6}contents: write\n {6}pull-requests: write/)
-  assert.match(
-    publish,
-    /uses: changesets\/action@v2\n {8}with:\n {10}version-script: npm run release:version/,
-  )
+  assert.match(publish, /uses: changenote\/action\/setup@[a-f0-9]{40}/)
+  assert.match(publish, /uses: changenote\/action\/manage-pr@[a-f0-9]{40}/)
+  assert.match(publish, /cli-path: \$\{\{ steps\.changenote\.outputs\.cli-path \}\}/)
+  assert.ok(publish.includes("base-branch: main"))
+  assert.ok(publish.includes("run: node scripts/check-release-lock.mjs"))
   assert.match(publish, /commit-message: "chore\(release\): version repository"/)
   assert.match(publish, /pr-title: "chore\(release\): version repository"/)
-  assert.ok(
-    publish.indexOf("run: npm run release\n") < publish.indexOf("uses: changesets/action@v2"),
-  )
+  const release = publish.indexOf("run: npm run release\n")
+  assert.ok(publish.indexOf("uses: changenote/action/setup@") < release)
+  assert.ok(release < publish.indexOf("uses: changenote/action/manage-pr@"))
   assert.match(publish, /id: release/)
   assert.match(publish, /tag: \$\{\{ steps\.release\.outputs\.tag \}\}/)
   assert.doesNotMatch(
@@ -680,6 +536,10 @@ test("release workflow leaves tests and checks to CI", async () => {
   assert.doesNotMatch(workflow, /npm test|npm run (?:ci|test|check|lint|typecheck)(?=[:\s]|$)/)
   const ci = await readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8")
   assert.match(ci, /run: npm run test:release/)
+  assert.match(ci, /run: changenote status/)
+  const setup = /uses: changenote\/action\/setup@[a-f0-9]{40}.*?version: (v\d+\.\d+\.\d+)/s
+  assert.match(ci, setup)
+  assert.equal(workflow.match(setup)?.[1], ci.match(setup)[1])
 })
 
 test("publication deploys its tag only after the GitHub release succeeds", async () => {

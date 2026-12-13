@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/changenote/changenote/v0.15.0/schema.json",
+  "packages": {
+    "morsel": {
+      "path": ".",
+      "version_file": "package.json"
+    }
+  }
+}
