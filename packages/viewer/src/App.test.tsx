@@ -465,6 +465,7 @@ describe("App", () => {
       ).toEqual([
         "Appearance",
         "API keys",
+        "Storage",
         "Security",
         ...(role === "admin" ? ["Invitations"] : []),
       ])

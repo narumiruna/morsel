@@ -146,6 +146,12 @@ func TestDatabaseAliasCannotMigrateAdministratorDatabase(t *testing.T) {
 	if err := migrations.Run(ctx, pool, migrations.Up, 1); err != nil {
 		t.Fatal("migrate OAuth fixture to schema 13")
 	}
+	if err := run(ctx, []string{"seed-legacy-share", owner}); err == nil {
+		t.Fatal("legacy fixture accepted schema 13")
+	}
+	if err := migrations.Run(ctx, pool, migrations.Up, 1); err != nil {
+		t.Fatal("migrate storage fixture to schema 14")
+	}
 	if _, err := pool.Exec(ctx, `WITH retained AS (INSERT INTO auth_sessions(token_hash,account_id,generation,csrf_token,expires_at)
 		VALUES(decode(repeat('dd',32),'hex'),$1,1,'retained-csrf',clock_timestamp()+interval '1 hour') RETURNING account_id)
 		INSERT INTO api_keys(id,account_id,name,prefix,token_hash)
@@ -201,7 +207,7 @@ func TestDatabaseAliasCannotMigrateAdministratorDatabase(t *testing.T) {
 		t.Fatal("legacy fixture accepted OAuth rows")
 	}
 	var retained bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM oauth_clients) AND (SELECT count(*)=13 FROM schema_migrations)`).Scan(&retained); err != nil || !retained {
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM oauth_clients) AND (SELECT count(*)=14 FROM schema_migrations)`).Scan(&retained); err != nil || !retained {
 		t.Fatal("legacy fixture changed retained OAuth rows or schema")
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM oauth_clients`); err != nil {
@@ -227,7 +233,7 @@ func TestDatabaseAliasCannotMigrateAdministratorDatabase(t *testing.T) {
 		t.Fatal("legacy fixture did not preserve the sole owner")
 	}
 	var targetMigrations int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&targetMigrations); err != nil || targetMigrations != 13 {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&targetMigrations); err != nil || targetMigrations != 14 {
 		t.Fatal("target database was not fully migrated")
 	}
 	var actualOwner string

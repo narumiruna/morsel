@@ -38,6 +38,7 @@ jobs:
         shell: bash
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
           MORSEL_ENVIRONMENT: ${{ secrets.MORSEL_ENVIRONMENT || 'production' }}
           MORSEL_URL: ${{ secrets.MORSEL_URL }}
           MORSEL_PORT: ${{ secrets.MORSEL_PORT || '12647' }}

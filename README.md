@@ -1,9 +1,10 @@
 # Morsel
 
-Morsel is a small, self-hosted service for sharing Markdown through revocable capability URLs. One Go service exposes the API and serves the React viewer from the same origin; PostgreSQL is the only content store.
+Morsel is a small, self-hosted service for sharing Markdown through revocable capability URLs. One Go service exposes the API and serves the React viewer from the same origin; PostgreSQL stores account data, share metadata and, by default, Markdown. Each account can store new share bodies in private Amazon S3 or Cloudflare R2 buckets instead.
 
 - Open a share or GitHub Gist URL from the homepage, or try the bundled example.
 - Sign in with a passkey to search your account's shares in `/manage/shares`, manage client keys in `/manage/api-keys`, and manage security in `/account`.
+- Choose [Storage](docs/usage.md#storage-for-new-shares) in Settings to test a bucket or change where new shares go. To enable S3 and R2, set the server's [`ENCRYPTION_KEY`](docs/deployment.md#private-object-storage).
 - As an admin, create one-use account invitation links in `/manage/invitations` and send them manually.
 - Connect native MCP clients with passkey-backed OAuth and explicit consent, or keep using API keys.
 - Create and revoke shares through REST or MCP, with optional expiration and view limits.
@@ -32,6 +33,8 @@ docker compose ps
 curl --fail http://127.0.0.1:12647/readyz
 ```
 
+PostgreSQL needs no encryption key. To enable S3 or R2 on a fresh installation, run `openssl rand -hex 32` once. Set `ENCRYPTION_KEY` in `.env` to the 64 hexadecimal digits, back up the value separately, then recreate the service with `docker compose up --detach --no-deps --wait morsel`. If you already have saved bucket credentials, [reuse the original key](docs/deployment.md#private-object-storage).
+
 Create a one-use operator token after the services and migrations are ready:
 
 ```sh
@@ -44,7 +47,7 @@ New shares retain their original tokens in PostgreSQL so the signed-in account c
 
 The root [`compose.yaml`](compose.yaml) uses the explicitly built image, starts PostgreSQL, applies migrations, and binds Morsel to loopback. Keep `MORSEL_IMAGE=morsel:local` exported for later Compose commands. `.env` is ignored by Git; [`.env.example`](.env.example) contains no secrets. Keep the PostgreSQL password URL-safe because Compose interpolates it into a connection URL.
 
-Stop without deleting data with `docker compose down`. **`docker compose down --volumes` deletes the local database.** For public deployment or an existing database, see [deployment and configuration](docs/deployment.md#multi-account-maintenance-upgrade). Migrations 11 and 12 require a maintenance window with all old instances stopped. Migration 12 makes the oldest existing account (`created_at, id`) the admin and the rest users; verify that UUID on a restored production copy first. Additive migration 13 stores OAuth clients, requests, grants, and tokens; use the [OAuth upgrade and recovery procedure](docs/deployment.md#oauth-upgrade-rollback-and-restore). Implementation validation authorizes no production release.
+Stop without deleting data with `docker compose down`. **`docker compose down --volumes` deletes the local database.** It does not delete objects in the cloud. For public deployment or an existing database, see [deployment and configuration](docs/deployment.md#multi-account-maintenance-upgrade). Migrations 11 and 12 require a maintenance window with all old instances stopped. Migration 12 makes the oldest existing account (`created_at, id`) the admin and the rest users; verify that UUID on a restored production copy first. Migration 13 stores OAuth clients, requests, grants, and tokens; use the [OAuth upgrade and recovery procedure](docs/deployment.md#oauth-upgrade-rollback-and-restore). Migration 14 adds optional [object storage](docs/deployment.md#private-object-storage). Implementation validation authorizes no production release.
 
 ## Create a share
 

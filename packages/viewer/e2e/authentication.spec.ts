@@ -52,6 +52,7 @@ async function mockAccount(page: Page, state = { authenticated: false, setup_req
 for (const destination of [
   "/manage/shares",
   "/manage/api-keys",
+  "/manage/storage",
   "/manage/invitations",
   "/account",
 ]) {

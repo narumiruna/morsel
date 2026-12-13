@@ -164,6 +164,15 @@ func applyUp(ctx context.Context, conn *pgxpool.Conn, m migration) error {
 }
 
 func applyDown(ctx context.Context, conn *pgxpool.Conn, m migration) error {
+	if m.version == 14 {
+		var retained bool
+		if err := conn.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM storage_locations)").Scan(&retained); err != nil {
+			return fmt.Errorf("check storage downgrade: %w", err)
+		}
+		if retained {
+			return errors.New("cannot remove object storage while storage locations exist")
+		}
+	}
 	if m.version == 11 {
 		var accounts int64
 		if err := conn.QueryRow(ctx, "SELECT count(*) FROM accounts").Scan(&accounts); err != nil {

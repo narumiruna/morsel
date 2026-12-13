@@ -325,7 +325,7 @@ test("required real-backend account and API key lifecycle", async ({
 
   await test.step("real legacy schema fixture upgrades to the enrolled sole owner", async () => {
     // No other context exists and no ceremony is pending during this test-only
-    // schema 13 -> 10 -> 13 transition. Wait until all management reads finish.
+    // schema 14 -> 10 -> 14 transition. Wait until all management reads finish.
     await page.waitForLoadState("networkidle")
     legacyID = await command(helper, ["seed-legacy-share", accountA])
     expect((await account(page)).account_id).toBe(accountA)
@@ -1273,6 +1273,7 @@ test("required real-backend account and API key lifecycle", async ({
     for (const destination of [
       "/manage/shares",
       "/manage/api-keys",
+      "/manage/storage",
       "/manage/invitations",
       "/account",
     ]) {
@@ -1288,6 +1289,14 @@ test("required real-backend account and API key lifecycle", async ({
       await expect(page).toHaveURL(new URL(destination, baseURL).href)
       await page.reload()
       await expectSignedIn(page)
+      if (destination === "/manage/storage") {
+        await expect(page.getByRole("radio", { name: "PostgreSQL" })).toBeChecked()
+        await expect(page.getByRole("radio", { name: "Amazon S3" })).toBeDisabled()
+        await expect(page.getByRole("radio", { name: "Cloudflare R2" })).toBeDisabled()
+        await expect(page.getByText(/configure an encryption key/)).toBeVisible()
+        await page.getByRole("button", { name: "Save", exact: true }).click()
+        await expect(page.getByText("Storage saved for new shares.")).toBeVisible()
+      }
     }
   })
 

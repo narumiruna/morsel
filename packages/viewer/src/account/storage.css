@@ -1,0 +1,70 @@
+.storage-card {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.storage-card fieldset,
+.storage-fields,
+.storage-field {
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.storage-fields,
+.storage-field {
+  display: grid;
+  gap: 1rem;
+}
+
+.storage-field {
+  gap: 0.25rem;
+}
+
+.storage-field select {
+  padding-inline: 0.5rem;
+  border: 1px solid var(--gray-10);
+  border-radius: var(--radius-2);
+  background: var(--color-background);
+  color: var(--gray-12);
+}
+
+.storage-card .storage-field :is(input, select) {
+  min-inline-size: 0;
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+.storage-field input:user-invalid {
+  border-color: var(--red-11);
+}
+
+.storage-option {
+  display: flex;
+  align-items: center;
+}
+
+.storage-card .storage-option input {
+  width: 1.15rem;
+  min-height: 0;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent-9);
+}
+
+.storage-option label {
+  display: flex;
+  align-items: center;
+  padding-inline-start: 0.5rem;
+  cursor: pointer;
+}
+
+.storage-option label,
+.storage-card .storage-field :is(input, select),
+.account-page .storage-card button {
+  min-block-size: 3rem;
+}
+
+.storage-option input:disabled + label {
+  cursor: default;
+  color: var(--gray-11);
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/narumiruna/morsel/packages/server/internal/storage"
 )
 
 const (
@@ -36,6 +37,7 @@ const (
 
 type Service struct {
 	pool           *pgxpool.Pool
+	storage        *storage.Store
 	web            *webauthn.WebAuthn
 	origin         string
 	publicURL      *url.URL

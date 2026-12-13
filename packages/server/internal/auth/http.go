@@ -115,6 +115,10 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = s.accountState(w, r)
 	case path == "/v1/account/invitations" && r.Method == "POST":
 		err = s.createInvitation(w, r)
+	case path == "/v1/account/storage" && (r.Method == "GET" || r.Method == "POST"):
+		err = s.accountStorage(w, r, false)
+	case path == "/v1/account/storage/test" && r.Method == "POST":
+		err = s.accountStorage(w, r, true)
 	case path == "/v1/account/shares" && r.Method == "GET":
 		err = s.listShares(w, r)
 	case strings.HasPrefix(path, "/v1/account/shares/") && strings.HasSuffix(path, "/link") && r.Method == "GET":

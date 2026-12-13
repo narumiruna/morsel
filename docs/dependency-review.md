@@ -16,6 +16,14 @@ The direct Go runtime modules use permissive licenses; Morsel is licensed under 
 
 All direct viewer runtime packages are MIT except DOMPurify, which is dual-licensed under MPL-2.0 or Apache-2.0. The Apache-2.0 option is compatible with distribution here. Transitive viewer packages report only MIT, Apache-2.0, BSD, ISC, BlueOak-1.0.0, CC0-1.0, Unlicense, MPL-2.0, and compatible dual-license expressions. No copyleft-only or unknown production license was found.
 
+### OAuth dependencies
+
+Fosite v0.49.0 still imports go-jose/v3. A version-specific `replace` in `packages/server/go.mod` uses [Atlassian’s Fosite fork at 3d51b7845c19](https://github.com/atlassian-forks/fosite/commit/3d51b7845c19f44401fa29161dc5d10ab2aff47b) with go-jose/v4 v4.1.9. Both use Apache-2.0. The import path and enabled OAuth flows are unchanged. When upstream releases a compatible version using go-jose/v4, remove the replacement and repeat the [OAuth checks](development.md#native-oauth-validation).
+
+### Object storage dependencies
+
+The private bucket client uses AWS SDK for Go v2 `v1.49.1`, `credentials` `v1.21.11`, `service/s3` `v1.118.1` and `smithy-go` `v1.30.0`. All four modules ship Apache-2.0 licenses. The client uses explicit credentials and a fixed HTTPS destination. SDK request logging and automatic SDK retries are disabled. No browser SDK or cloud configuration chain is required.
+
 ## Vulnerability evidence
 
 ```sh

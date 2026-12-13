@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/narumiruna/morsel/packages/server/internal/auth"
 	"github.com/narumiruna/morsel/packages/server/internal/share"
+	"github.com/narumiruna/morsel/packages/server/internal/storage"
 	"github.com/narumiruna/morsel/packages/server/internal/testdb"
 	"github.com/narumiruna/morsel/packages/server/internal/viewer"
 )
@@ -280,7 +281,11 @@ func TestMCPPostgresCapabilityFormats(t *testing.T) {
 }
 
 func TestMCPPostgresConcurrentFinalViewRESTAndMCP(t *testing.T) {
-	f := mcpDBOpen(t)
+	raceFinalView(t, mcpDBOpen(t))
+}
+
+func raceFinalView(t *testing.T, f *mcpDBFixture) {
+	t.Helper()
 	created := f.create(t, f.accounts[0].keys[0], map[string]any{"content": "final view", "max_views": 2})
 	token := mcpDBToken(t, created)
 	// Consume the first view, leaving exactly one for both transports to race for.
@@ -401,6 +406,11 @@ type mcpDBResult struct {
 
 func mcpDBOpen(t *testing.T) *mcpDBFixture {
 	t.Helper()
+	return mcpDBOpenWithStorage(t, nil)
+}
+
+func mcpDBOpenWithStorage(t *testing.T, factory func(storage.Location, storage.Credentials) (storage.Client, error)) *mcpDBFixture {
+	t.Helper()
 	f := &mcpDBFixture{pool: testdb.Open(t)}
 	var err error
 	f.origin, err = url.Parse("https://morsel.example")
@@ -424,6 +434,11 @@ func mcpDBOpen(t *testing.T) *mcpDBFixture {
 		}
 	}
 	repo := share.NewPostgresRepository(f.pool)
+	if factory != nil {
+		store := storage.New(f.pool, &[32]byte{1}, factory)
+		repo.SetStorage(store)
+		authenticator.SetStorage(store)
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := NewService(repo, share.TokenGenerator{}, f.origin, 4096, logger)
 	directory := t.TempDir()

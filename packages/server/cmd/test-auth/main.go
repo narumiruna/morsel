@@ -124,16 +124,16 @@ func run(ctx context.Context, args []string) error {
 	defer conn.Close(ctx)
 	if args[0] == "seed-legacy-share" {
 		// The browser must finish setup and settle all requests before this
-		// test-only transition. Never insert an ownerless row in schema 11/12/13.
-		// Use the real single-account 13 -> 10 downgrade, then upgrade to 13.
+		// test-only transition. Never insert an ownerless row at schema 11 or later.
+		// Use the real single-account 14 -> 10 downgrade, then upgrade to 14.
 		// A sole user is not safe: upgrading would promote it to admin.
 		const id = "00000000-0000-4000-8000-000000000001"
 		var current bool
-		if err := conn.QueryRow(ctx, `SELECT count(*)=13 AND min(version)=1 AND max(version)=13 AND NOT bool_or(dirty) FROM schema_migrations`).Scan(&current); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT count(*)=14 AND min(version)=1 AND max(version)=14 AND NOT bool_or(dirty) FROM schema_migrations`).Scan(&current); err != nil {
 			return err
 		}
 		if !current {
-			return errors.New("legacy fixture requires clean schema 13")
+			return errors.New("legacy fixture requires clean schema 14")
 		}
 		var safe bool
 		if err := conn.QueryRow(ctx, `SELECT
@@ -154,7 +154,7 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		defer pool.Close()
-		if err := migrations.Run(ctx, pool, migrations.Down, 3); err != nil {
+		if err := migrations.Run(ctx, pool, migrations.Down, 4); err != nil {
 			return err
 		}
 		if _, err := pool.Exec(ctx, `INSERT INTO shares (id, token_hash, content, created_at)

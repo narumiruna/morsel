@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ type Config struct {
 	Environment       string
 	Address           string
 	DatabaseURL       string
+	EncryptionKey     *[32]byte
 	PublicViewerURL   *url.URL
 	ViewerDir         string
 	MaxDocumentBytes  int64
@@ -46,6 +48,13 @@ func Load() (Config, error) {
 	var err error
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("MORSEL_DATABASE_URL is required")
+	}
+	if raw := os.Getenv("ENCRYPTION_KEY"); raw != "" {
+		key, err := hex.DecodeString(raw)
+		if err != nil || len(key) != 32 {
+			return Config{}, errors.New("ENCRYPTION_KEY must contain exactly 64 hexadecimal digits")
+		}
+		cfg.EncryptionKey = (*[32]byte)(key)
 	}
 	if strings.TrimSpace(cfg.ViewerDir) == "" {
 		return Config{}, errors.New("MORSEL_VIEWER_DIR must not be empty")

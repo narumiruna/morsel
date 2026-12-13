@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 // Build only with the patched, pinned Go toolchain.
-process.env.GOTOOLCHAIN = "go1.26.11"
+process.env.GOTOOLCHAIN = "go1.26.12"
 const adminURL = process.env.MORSEL_TEST_DATABASE_URL
 if (!adminURL) {
   console.error("MORSEL_TEST_DATABASE_URL is required (PostgreSQL role must have CREATEDB)")
@@ -149,6 +149,7 @@ try {
   }
   delete env.MORSEL_API_KEY
   delete env.MORSEL_API_KEY_FILE
+  delete env.ENCRYPTION_KEY
   await run(join(directory, "migrate"), [], { env, quiet: true })
   // Inspect actual backend logs for secret disclosure without printing them.
   // The private file is removed with the disposable database and test output.
