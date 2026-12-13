@@ -2071,7 +2071,7 @@ components:
               maxLength: 63
             region:
               type: string
-              description: S3 region, for example us-east-1. The server uses https://s3.<region>.amazonaws.com.
+              description: S3 region, for example us-east-1 or cn-north-1. The AWS SDK selects the regional HTTPS endpoint for the AWS partition.
               maxLength: 63
               pattern: '^[a-z]{2}(-[a-z]+){1,3}-[1-9][0-9]?$'
             access_key_id:

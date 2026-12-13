@@ -18,12 +18,18 @@ const r2Account = "0123456789abcdef0123456789abcdef"
 
 func TestProviderNormalize(t *testing.T) {
 	id := uuid.New()
-	s3 := Location{ID: id, Provider: "s3", Bucket: "private.docs", Region: "us-gov-west-1"}
-	want := s3
-	want.Endpoint = "https://s3.us-gov-west-1.amazonaws.com"
-	for _, loc := range []Location{s3, want} {
-		if got, err := Normalize(loc); err != nil || got != want {
-			t.Errorf("Normalize(%+v) = %+v, %v", loc, got, err)
+	for region, endpoint := range map[string]string{
+		"us-gov-west-1":  "https://s3.us-gov-west-1.amazonaws.com",
+		"cn-north-1":     "https://s3.cn-north-1.amazonaws.com.cn",
+		"cn-northwest-1": "https://s3.cn-northwest-1.amazonaws.com.cn",
+	} {
+		s3 := Location{ID: id, Provider: "s3", Bucket: "private.docs", Region: region}
+		want := s3
+		want.Endpoint = endpoint
+		for _, loc := range []Location{s3, want} {
+			if got, err := Normalize(loc); err != nil || got != want {
+				t.Errorf("Normalize(%+v) = %+v, %v", loc, got, err)
+			}
 		}
 	}
 	for _, jurisdiction := range []string{"", ".eu", ".fedramp"} {
@@ -61,6 +67,7 @@ func TestProviderRejectsUnsafeLocations(t *testing.T) {
 	for _, endpoint := range []string{"https://s3.us-west-2.amazonaws.com", "https://s3.us-east-1.amazonaws.com/", "https://localhost", "http://s3.us-east-1.amazonaws.com"} {
 		reject(Location{Provider: "s3", Bucket: "private", Region: "us-east-1", Endpoint: endpoint})
 	}
+	reject(Location{Provider: "s3", Bucket: "private", Region: "cn-north-1", Endpoint: "https://s3.cn-north-1.amazonaws.com"})
 	const host = r2Account + ".r2.cloudflarestorage.com"
 	reject(Location{Provider: "r2", Bucket: "private", Region: "us-east-1", Endpoint: "https://" + host})
 	reject(Location{Provider: "r2", Bucket: "private.docs", Endpoint: "https://" + host})
@@ -133,9 +140,10 @@ func TestProviderSDKRequests(t *testing.T) {
 		host, region, token string
 	}{
 		{Location{Provider: "s3", Bucket: "private.docs", Region: "us-east-1"}, "s3.us-east-1.amazonaws.com", "us-east-1", "temporary+/="},
+		{Location{Provider: "s3", Bucket: "private.docs", Region: "cn-north-1"}, "s3.cn-north-1.amazonaws.com.cn", "cn-north-1", ""},
 		{Location{Provider: "r2", Bucket: "private-docs", Endpoint: "https://" + r2Account + ".eu.r2.cloudflarestorage.com/"}, r2Account + ".eu.r2.cloudflarestorage.com", "auto", ""},
 	} {
-		t.Run(tc.loc.Provider, func(t *testing.T) {
+		t.Run(tc.loc.Provider+"/"+tc.region, func(t *testing.T) {
 			const key = "objects/abc"
 			var methods []string
 			creds := Credentials{AccessKeyID: "example-key", SecretAccessKey: "example-secret", SessionToken: tc.token}

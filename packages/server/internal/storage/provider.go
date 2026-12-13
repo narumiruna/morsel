@@ -47,7 +47,13 @@ func Normalize(loc Location) (Location, error) {
 		if len(loc.Region) > 63 || !s3Region.MatchString(loc.Region) {
 			return Location{}, ErrInvalid
 		}
-		endpoint := "https://s3." + loc.Region + ".amazonaws.com"
+		resolved, err := s3.NewDefaultEndpointResolverV2().ResolveEndpoint(context.Background(), s3.EndpointParameters{
+			Region: &loc.Region,
+		})
+		if err != nil || resolved.URI.Scheme != "https" || resolved.URI.Host == "" {
+			return Location{}, ErrInvalid
+		}
+		endpoint := resolved.URI.String()
 		if loc.Endpoint != "" && loc.Endpoint != endpoint {
 			return Location{}, ErrInvalid
 		}
