@@ -77,7 +77,7 @@ Existing body/document limits, request deadlines, security headers, and secret-f
 
 ## Native MCP OAuth
 
-The authorization server and MCP resource server run in the same Go process. Fosite v0.49.0 supplies only authorization-code, refresh, and PKCE handlers. Its release cadence is slow; retain explicit dependency pins and the full vulnerability gate. Its pinned dependency set includes patched go-jose/v3 v3.0.5, x/net v0.62.0, gRPC v1.83.2, and OpenTelemetry SDK/OTLP exporters v1.45.0; dependency and vulnerability gates remain required. A custom CoreStrategy generates independent 256-bit opaque authorization codes (`moc_`), access tokens (`moa_`), and refresh tokens (`mor_`). It uses SHA-256 signatures of complete type-separated credentials for database lookup. It does not use a signing/HMAC secret, JWT signing keys, or an external identity provider. No new secret configuration is required.
+The authorization server and MCP resource server run in the same Go process. Morsel registers only the authorization-code, refresh, and PKCE handlers from the [pinned Fosite fork](dependency-review.md#oauth-dependencies). Keep the dependency and vulnerability checks enabled. A custom CoreStrategy generates independent 256-bit opaque authorization codes (`moc_`), access tokens (`moa_`), and refresh tokens (`mor_`). It uses SHA-256 signatures of complete type-separated credentials for database lookup. It does not use a signing/HMAC secret, JWT signing keys, or an external identity provider. No new secret configuration is required.
 
 ```mermaid
 sequenceDiagram

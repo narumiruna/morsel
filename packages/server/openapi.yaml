@@ -24,7 +24,7 @@ info:
     Account/authentication routes use Cache-Control no-store. Authentication POSTs
     require the exact configured Origin; session-bound mutations also require
     X-CSRF-Token. Ceremonies are browser-bound, single-use, and expire after 10 minutes.
-    Native MCP OAuth runs in the same Go process with Fosite v0.49.0 and PostgreSQL.
+    Native MCP OAuth runs in the same Go process with Fosite and PostgreSQL.
     OAuth protocol/metadata routes below are manual handlers with security: [];
     cookies add no protocol authority. Browser consent/grant routes instead require
     browserCookieAuth and account response markers. These routes do not expand
