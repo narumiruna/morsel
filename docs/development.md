@@ -314,10 +314,11 @@ PRs. Its only target, `morsel`, reads the version of `@narumitw/morsel` from the
 root `package.json`. Use it for server, app, and client changes. Do not version
 the client or private viewer workspace directly.
 
-Install the same CLI version as CI with [uv](https://docs.astral.sh/uv/):
+CI and Publish install the latest stable changenote CLI on each run. To install
+or update the local CLI with [uv](https://docs.astral.sh/uv/), run:
 
 ```sh
-uv tool install changenote==0.15.0
+uv tool install --upgrade changenote
 changenote --version
 ```
 

@@ -32,8 +32,6 @@ jobs:
       - run: npm ci
       - uses: changenote/action/setup@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
         id: changenote
-        with:
-          version: v0.15.0
       - run: node scripts/check-release-lock.mjs
       - name: Verify latest main
         run: |

@@ -537,9 +537,13 @@ test("release workflow leaves tests and checks to CI", async () => {
   const ci = await readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8")
   assert.match(ci, /run: npm run test:release/)
   assert.match(ci, /run: changenote status/)
-  const setup = /uses: changenote\/action\/setup@[a-f0-9]{40}.*?version: (v\d+\.\d+\.\d+)/s
-  assert.match(ci, setup)
-  assert.equal(workflow.match(setup)?.[1], ci.match(setup)[1])
+  for (const yaml of [ci, workflow]) {
+    const setup = yaml
+      .split("\n      - ")
+      .find((step) => step.startsWith("uses: changenote/action/setup@"))
+    assert.ok(setup, "Install changenote before running release commands")
+    assert.doesNotMatch(setup, /^\s+version:/m, "Use the default latest stable CLI")
+  }
 })
 
 test("publication deploys its tag only after the GitHub release succeeds", async () => {
