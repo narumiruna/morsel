@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest"
 import { authenticationURL, loginDestination } from "./navigation"
 
 describe("authentication destinations", () => {
-  it.each(["/manage/shares", "/manage/api-keys", "/manage/invitations", "/account"])(
-    "accepts only the exact destination %s",
-    (path) => {
-      expect(loginDestination(`?next=${encodeURIComponent(path)}`)).toBe(path)
-      expect(authenticationURL("recover", path)).toBe(`/recover?next=${encodeURIComponent(path)}`)
-    },
-  )
+  it.each([
+    "/manage/shares",
+    "/manage/api-keys",
+    "/manage/storage",
+    "/manage/invitations",
+    "/account",
+  ])("accepts only the exact destination %s", (path) => {
+    expect(loginDestination(`?next=${encodeURIComponent(path)}`)).toBe(path)
+    expect(authenticationURL("recover", path)).toBe(`/recover?next=${encodeURIComponent(path)}`)
+  })
   it.each([
     "",
     "?next=",
@@ -24,6 +27,7 @@ describe("authentication destinations", () => {
     "?next=/s/secret",
     "?next=/login",
     "?next=/manage",
+    "?next=/manage/storage?token=x",
     "?next=/manage/invitations/",
     "?next=/manage/invitations?token=x",
     "?next=/manage/invitations%23token=x",

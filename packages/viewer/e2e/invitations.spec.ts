@@ -216,6 +216,7 @@ for (const width of [1280, 375]) {
       const links: [string, string][] = [
         ["Appearance", "/settings"],
         ["API keys", "/manage/api-keys"],
+        ["Storage", "/manage/storage"],
         ["Security", "/account"],
       ]
       if (role === "admin") links.push(["Invitations", "/manage/invitations"])
@@ -258,7 +259,7 @@ for (const width of [1280, 375]) {
       await expect(page).toHaveURL(/\/manage\/shares$/)
       await expect(page.getByRole("heading", { name: "Manage shares", level: 1 })).toBeVisible()
       await expect(sections).toHaveCount(0)
-      for (const name of ["API keys", "Security", "Invitations"]) {
+      for (const name of ["API keys", "Storage", "Security", "Invitations"]) {
         await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0)
       }
       await expect(header.getByRole("button", { name: "Account", exact: true })).toBeVisible()

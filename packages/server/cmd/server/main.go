@@ -18,6 +18,7 @@ import (
 	"github.com/narumiruna/morsel/packages/server/internal/auth"
 	"github.com/narumiruna/morsel/packages/server/internal/config"
 	"github.com/narumiruna/morsel/packages/server/internal/share"
+	"github.com/narumiruna/morsel/packages/server/internal/storage"
 	viewerfiles "github.com/narumiruna/morsel/packages/server/internal/viewer"
 )
 
@@ -61,7 +62,10 @@ func run() int {
 		logger.Error("initialize authentication", "error", err)
 		return 1
 	}
+	store := storage.New(pool, cfg.EncryptionKey, storage.NewClient)
+	accounts.SetStorage(store)
 	repository := share.NewPostgresRepository(pool)
+	repository.SetStorage(store)
 	viewer, err := viewerfiles.New(cfg.ViewerDir, repository, cfg.PublicViewerURL)
 	if err != nil {
 		logger.Error("initialize viewer", "error", err)

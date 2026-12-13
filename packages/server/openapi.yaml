@@ -591,6 +591,90 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+  /v1/account/storage:
+    get:
+      operationId: getAccountStorage
+      summary: Get the browser account's storage locations and default for new shares
+      description: Session only. No query parameters. Fresh verification is not required. Storage failures return 503 storage_unavailable.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          $ref: "#/components/responses/AccountStorage"
+        "400":
+          $ref: "#/components/responses/AccountError"
+        "401":
+          $ref: "#/components/responses/AccountError"
+        "503":
+          $ref: "#/components/responses/AccountError"
+    post:
+      operationId: saveAccountStorage
+      summary: Check and save the browser account's default storage for new shares
+      description: |
+        Requires exact Origin, CSRF and passkey verification within twelve hours.
+        No query parameters. For S3 and R2, writes, reads and deletes a test object
+        before saving. Rechecks the same session and authorization under lock.
+        Supplying credentials for a matching provider, bucket, region and endpoint
+        rotates them for that location, including access to its existing shares.
+        Switching defaults does not move any share or remove a saved location.
+        When cloud_enabled is false, only PostgreSQL is available. Cloud requests
+        return 503 storage_unavailable without contacting a provider.
+        Invalid input and unknown or foreign IDs return 400 invalid_storage.
+        A failed connection check returns 400 storage_check_failed. Other storage
+        failures return 503 storage_unavailable. Do not automatically retry.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/BrowserOrigin"
+        - $ref: "#/components/parameters/BrowserCSRF"
+      requestBody:
+        $ref: "#/components/requestBodies/StorageSelection"
+      responses:
+        "200":
+          $ref: "#/components/responses/AccountStorage"
+        "400":
+          $ref: "#/components/responses/AccountError"
+        "401":
+          $ref: "#/components/responses/AccountError"
+        "403":
+          $ref: "#/components/responses/AccountError"
+        "503":
+          $ref: "#/components/responses/AccountError"
+  /v1/account/storage/test:
+    post:
+      operationId: testAccountStorage
+      summary: Test storage without saving credentials or changing the default
+      description: |
+        Requires exact Origin, CSRF and passkey verification within twelve hours.
+        No query parameters. For S3 and R2, writes, reads and deletes a test object.
+        When cloud_enabled is false, cloud requests return 503 storage_unavailable
+        without contacting a provider.
+        Invalid input and unknown or foreign IDs return 400 invalid_storage.
+        A failed check returns 400 storage_check_failed. Other storage failures
+        return 503 storage_unavailable.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/BrowserOrigin"
+        - $ref: "#/components/parameters/BrowserCSRF"
+      requestBody:
+        $ref: "#/components/requestBodies/StorageSelection"
+      responses:
+        "204":
+          description: Storage check succeeded; no body
+          headers:
+            X-Morsel-Account-ID:
+              $ref: "#/components/headers/AccountIdentity"
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "400":
+          $ref: "#/components/responses/AccountError"
+        "401":
+          $ref: "#/components/responses/AccountError"
+        "403":
+          $ref: "#/components/responses/AccountError"
+        "503":
+          $ref: "#/components/responses/AccountError"
   /v1/account/shares:
     get:
       operationId: listAccountShares
@@ -1951,6 +2035,120 @@ components:
           type: [string, "null"]
           format: date-time
           description: Explicit or effective older-generation revocation; null otherwise.
+    StorageSelection:
+      description: Send one flat JSON object. Omit unused fields. Unknown or duplicate fields, nulls and trailing JSON are rejected. Never put credentials in URLs or logs.
+      oneOf:
+        - type: object
+          description: Select PostgreSQL.
+          additionalProperties: false
+          required: [provider]
+          properties:
+            provider:
+              type: string
+              const: postgres
+        - type: object
+          description: Reuse an owned location and its saved credentials.
+          additionalProperties: false
+          required: [provider, id]
+          properties:
+            provider:
+              type: string
+              enum: [s3, r2]
+            id:
+              type: string
+              format: uuid
+        - type: object
+          description: Supply new or replacement S3 credentials without a location ID.
+          additionalProperties: false
+          required: [provider, bucket, region, access_key_id, secret_access_key]
+          properties:
+            provider:
+              type: string
+              const: s3
+            bucket:
+              type: string
+              minLength: 3
+              maxLength: 63
+            region:
+              type: string
+              description: S3 region, for example us-east-1. The server uses https://s3.<region>.amazonaws.com.
+              maxLength: 63
+              pattern: '^[a-z]{2}(-[a-z]+){1,3}-[1-9][0-9]?$'
+            access_key_id:
+              $ref: "#/components/schemas/StorageAccessKeyID"
+            secret_access_key:
+              $ref: "#/components/schemas/StorageSecretAccessKey"
+            session_token:
+              $ref: "#/components/schemas/StorageSessionToken"
+        - type: object
+          description: Supply new or replacement R2 credentials without a location ID.
+          additionalProperties: false
+          required: [provider, bucket, endpoint, access_key_id, secret_access_key]
+          properties:
+            provider:
+              type: string
+              const: r2
+            bucket:
+              type: string
+              minLength: 3
+              maxLength: 63
+            endpoint:
+              type: string
+              format: uri
+              description: R2 account endpoint. The server uses the region auto.
+              pattern: '^https://[0-9a-fA-F]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com/?$'
+            access_key_id:
+              $ref: "#/components/schemas/StorageAccessKeyID"
+            secret_access_key:
+              $ref: "#/components/schemas/StorageSecretAccessKey"
+            session_token:
+              $ref: "#/components/schemas/StorageSessionToken"
+    StorageAccessKeyID:
+      type: string
+      writeOnly: true
+      pattern: '^[A-Za-z0-9_-]{1,128}$'
+    StorageSecretAccessKey:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 256
+    StorageSessionToken:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 8192
+    AccountStorage:
+      type: object
+      additionalProperties: false
+      required: [cloud_enabled, active_id, locations]
+      properties:
+        cloud_enabled:
+          type: boolean
+          description: The server has a credential encryption key configured. This does not verify bucket access. A missing key does not change the saved selection.
+        active_id:
+          type: [string, "null"]
+          format: uuid
+          description: Default location for new shares, or null for PostgreSQL.
+        locations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, provider, bucket, region, endpoint]
+            properties:
+              id:
+                type: string
+                format: uuid
+              provider:
+                type: string
+                enum: [s3, r2]
+              bucket:
+                type: string
+              region:
+                type: string
+              endpoint:
+                type: string
+                format: uri
     AccountShareStatus:
       type: string
       description: Computed with database time; precedence is revoked, expired, view_limit_exhausted, active.
@@ -2318,7 +2516,25 @@ components:
             - service_unavailable
         message:
           type: string
+  requestBodies:
+    StorageSelection:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/StorageSelection"
   responses:
+    AccountStorage:
+      description: Owned storage locations and default, without credentials
+      headers:
+        X-Morsel-Account-ID:
+          $ref: "#/components/headers/AccountIdentity"
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AccountStorage"
     OAuthProtocolError:
       description: Safe OAuth error only; no browser account marker. Invalid grant covers expired, unknown, revoked, or mismatched credentials. Storage errors fail closed with temporarily_unavailable, never reflected internal details. No-store and no-cache apply to protocol success and failure.
       headers:

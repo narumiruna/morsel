@@ -198,6 +198,27 @@ func (s *Service) manageShare(w http.ResponseWriter, r *http.Request, value stri
 	if err = tx.Commit(r.Context()); err != nil {
 		return err
 	}
+	if detail.External() {
+		if err := detail.LoadContent(r.Context(), s.storage); err != nil {
+			return storageError(err)
+		}
+		// Recovery or logout can finish while we wait for the object.
+		check, err := s.pool.Begin(r.Context())
+		if err != nil {
+			return err
+		}
+		defer check.Rollback(r.Context())
+		current, _, err := s.requestAuth(r, check, false, false)
+		if err != nil {
+			return err
+		}
+		if current.ID != u.ID {
+			return errGeneration
+		}
+		if err = check.Commit(r.Context()); err != nil {
+			return err
+		}
+	}
 	w.Header().Set("X-Morsel-Account-ID", u.ID.String())
 	respond(w, 200, detail)
 	return nil

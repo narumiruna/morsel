@@ -96,7 +96,7 @@ func TestHandlerServesIndexAndImmutableAssetsWithoutDirectoryListings(t *testing
 	if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("Content-Length") == "" {
 		t.Fatalf("Gist HEAD status=%d length=%q body=%q", head.Code, head.Header().Get("Content-Length"), head.Body.String())
 	}
-	for _, appPath := range []string{"/account", "/settings", "/manage/shares", "/manage/api-keys", "/manage/invitations", "/example", "/login", "/recover", "/setup", "/invite", "/invite?next=%2Faccount", "/login?next=%2Faccount", "/recover?next=%2Fmanage%2Fapi-keys", "/setup?next=%2Fmanage%2Fshares"} {
+	for _, appPath := range []string{"/account", "/settings", "/manage/shares", "/manage/api-keys", "/manage/invitations", "/manage/storage", "/example", "/login", "/recover", "/setup", "/invite", "/invite?next=%2Faccount", "/login?next=%2Faccount", "/recover?next=%2Fmanage%2Fapi-keys", "/setup?next=%2Fmanage%2Fshares"} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			account := httptest.NewRecorder()
 			handler.ServeHTTP(account, httptest.NewRequest(method, appPath, nil))
@@ -111,7 +111,7 @@ func TestHandlerServesIndexAndImmutableAssetsWithoutDirectoryListings(t *testing
 			}
 		}
 	}
-	for _, path := range []string{"/login/", "/recover/", "/setup/", "/invite/", "/invite/unknown", "/login/unknown", "/recover/unknown", "/setup/unknown", "/account/", "/account/unknown", "/settings/", "/settings/unknown", "/manage/shares/", "/manage/api-keys/extra", "/manage/invitations/", "/manage/invitations/extra", "/manage/unknown", "/example/", "/missing-asset.js"} {
+	for _, path := range []string{"/login/", "/recover/", "/setup/", "/invite/", "/invite/unknown", "/login/unknown", "/recover/unknown", "/setup/unknown", "/account/", "/account/unknown", "/settings/", "/settings/unknown", "/manage/shares/", "/manage/api-keys/extra", "/manage/invitations/", "/manage/invitations/extra", "/manage/storage/", "/manage/storage/extra", "/manage/unknown", "/example/", "/missing-asset.js"} {
 		missing := httptest.NewRecorder()
 		handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, path, nil))
 		if missing.Code != http.StatusNotFound {

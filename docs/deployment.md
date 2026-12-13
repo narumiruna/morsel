@@ -9,6 +9,7 @@ The API reads these environment variables:
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `MORSEL_DATABASE_URL` | yes | — | PostgreSQL connection URL. |
+| `ENCRYPTION_KEY` | S3/R2 only | empty | AES-256-GCM key for saved bucket credentials. Use 64 hexadecimal digits (32 bytes). |
 | `MORSEL_URL` | yes | — | Public origin for share/invitation links, WebAuthn, MCP Host/Origin checks, OAuth issuer, and resource `<origin>/mcp`. Non-root paths, queries, fragments, and credentials are rejected. |
 | `MORSEL_VIEWER_DIR` | no | `../viewer/dist` | Viewer directory, relative to the usual `packages/server/` working directory. The container uses `/srv/viewer`. |
 | `MORSEL_ENVIRONMENT` | no | `development` | Set to `production` to require HTTPS. |
@@ -26,6 +27,22 @@ The API reads these environment variables:
 Startup rejects insecure public URLs, empty viewer paths, and invalid limits or timeouts. Errors do not echo configured secrets. Server API key environment configuration and key-file loading are removed. Clients and scripts can still use `MORSEL_API_KEY` for a key created in the UI; do not pass it to the server. Native OAuth runs in this Go process with PostgreSQL; Fosite v0.49.0 uses custom 256-bit opaque credentials and SHA-256 signatures, not an HMAC secret or JWT signing keys. There is no OAuth secret, signing-key environment variable, or external authorization-server service to provision.
 
 The WebAuthn RP ID is derived from the hostname in `MORSEL_URL`, without a scheme or port. The allowed origin includes its scheme and port. Production uses `MORSEL_URL=https://morsel.narumi.dev`, RP ID `morsel.narumi.dev`, and origin `https://morsel.narumi.dev`. These values are not derived from request headers. WebAuthn requires a hostname RP ID; numeric IP origins are not supported. Use `localhost`, not `127.0.0.1` or `::1`, for the configured development browser origin. REST clients can still connect through loopback IPs. MCP clients must use the configured public authority/Host, not an arbitrary backend bind host; direct local MCP use requires the configured localhost URL. Keep the hostname stable: an RP ID change can require passkey re-enrollment. Development uses [the exact localhost origin](development.md#interactive-account-development).
+
+## Private object storage
+
+PostgreSQL is required. Leave `ENCRYPTION_KEY` unset or empty for PostgreSQL-only installations. The server then disables S3 and R2 checks and saves, and cannot read or write cloud objects. It never moves shares or silently changes a saved selection. An owner can explicitly switch to PostgreSQL for new shares in [Settings → Storage](usage.md#storage-for-new-shares).
+
+**Enable S3 and R2.** For a new installation, generate a key once with `openssl rand -hex 32`. Store the 64 hexadecimal digits as `ENCRYPTION_KEY` in the service environment or the protected Compose `.env` file. The **Deploy** workflow uses the GitHub Actions secret of the same name. Compose passes the value to the Morsel service, not to PostgreSQL or the migration task. The server reads it at startup and rejects malformed non-empty values. Recreate the service after changing its environment. Use the same key for every replica and restart. There is no automatic key generation, key file or key volume.
+
+This key protects credentials, not share links or bucket contents. Account owners enter their own provider credentials in the browser. Use HTTPS outside local development. Restrict access to container configuration and environment dumps. Never log resolved Compose configuration, request bodies, headers or credentials. Allow direct HTTPS access to the selected regional S3 or account R2 endpoint. Custom hosts, HTTP redirects and proxy environment settings are not used.
+
+**Upgrade.** Stop writers and use the guarded upgrade with the paired API and viewer. Migration 14 leaves existing Markdown in PostgreSQL. If you used the earlier file-based implementation, retain its volume and a protected backup until you verify recovery. Set `ENCRYPTION_KEY` to the hexadecimal encoding of the original 32 raw bytes, not a new key or a hash. Verify an existing bucket and share before resuming writes.
+
+**Recovery.** Back up `ENCRYPTION_KEY` separately from PostgreSQL and retain the private bucket objects. A database backup alone cannot restore an external body. If saved credentials cannot be decrypted, restore the original key and recreate the service. Changing the server key does not re-encrypt credentials. To rotate provider credentials instead, use **Replace saved credentials** in Settings. A provider outage or missing object does not change storage selection or consume a view.
+
+**Retention and rollback.** Do not remove a saved bucket when you switch providers. Revoked or expired shares are still available to their owner. Failed connection checks can leave `morsel/check-*` objects. If cleanup or a database acknowledgement fails, an upload can remain without a share. With writers stopped, reconcile `morsel/<object_id>.md` against `shares.object_id` for the matching `storage_locations` entry and any other installations using that bucket. Never delete objects based on age or revocation alone. Prefer a corrective release. Down-14 refuses to discard any saved location, even if inactive. Only if no locations exist, stop all instances, verify clean schema 14, back up and rehearse one down step to 13 with the current runner. Do not continue to down-13 for this rollback.
+
+**External verification before rollout.** An authorized operator should use separate private test buckets and restricted test credentials for Amazon S3 and Cloudflare R2. For each, test and save from the UI, create a disposable share, confirm the object is private, and open the Morsel link. Check view limits, revocation, credential replacement and older links after switching storage and recreating the container with the same `ENCRYPTION_KEY`. Verify another account's settings and shares are unaffected. Local SDK simulations do not prove provider permissions, network reachability or production readiness. Do not put real keys in tickets, logs or chat.
 
 ## Share link storage
 
@@ -116,7 +133,7 @@ The reverse proxy must:
 - Route `/mcp`, `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`, `/.well-known/oauth-protected-resource/mcp`, and `/.well-known/oauth-authorization-server` to Go, including unsupported methods. Do not send protocol paths to a static viewer fallback. `/oauth/consent` is a viewer route; keep its direct navigation/refresh available. Preserve the configured public Host rather than replacing it with the upstream bind address. See [MCP routing and handoff](#mcp-routing-and-external-handoff).
 - Preserve the browser `Origin` header unchanged and preserve `X-Request-ID` and `X-Morsel-Account-ID` response headers. The account marker is server-derived, never a request-side owner selector.
 - Never cache `/mcp`, `/oauth/*`, the OAuth well-known documents, `/v1/*` (including authentication and management), `/manage/*`, `/account`, `/account/*`, `/login`, `/recover`, `/setup`, `/invite`, or `/s/*`; honor `Cache-Control: no-store` and OAuth `Pragma: no-cache`.
-- Exclude authorization headers, cookies, setup/invitation/recovery tokens, WebAuthn payloads, raw keys, OAuth codes/tokens/verifiers, authorization/callback queries, consent handles, request/response bodies, and raw `/s/<token>` paths from logs. Do not enable shell tracing around secret operations.
+- Exclude bucket credentials, authorization headers, cookies, setup/invitation/recovery tokens, WebAuthn payloads, raw keys, OAuth codes/tokens/verifiers, authorization/callback queries, consent handles, request/response bodies, and raw `/s/<token>` paths from logs. Do not enable shell tracing around secret operations.
 - Not replace the configured WebAuthn origin with forwarded request headers. Do not assume arbitrary forwarded client IP headers are trusted.
 
 The Go server sends a Content Security Policy, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. Application and MCP CORS remain disabled; only public OAuth metadata permits credential-free GET/OPTIONS CORS. Default hash routing keeps capabilities out of initial document requests. Preview metadata intentionally uses a path capability; the Go logger does not log the raw path.
@@ -171,7 +188,7 @@ Forwarded client IP headers are not trusted. A reverse proxy's clients share its
 
 ## OAuth upgrade, rollback, and restore
 
-The disposable built-image migration/rollback/restore rehearsal passed; commands, preservation assertions, and local evidence locations are retained in [development evidence](development.md#native-oauth-validation-evidence). This does not establish production readiness or authorize deployment. Use these procedures only for an approved operation.
+This section describes the historical schema-13 rollout. For the current release, also apply [migration 14 and its key backup rules](#private-object-storage). The disposable built-image migration/rollback/restore rehearsal passed; commands, preservation assertions, and local evidence locations are retained in [development evidence](development.md#native-oauth-validation-evidence). This does not establish production readiness or authorize deployment. Use these procedures only for an approved operation.
 
 1. Retain immutable, account-isolation-capable API/viewer images, the migration-13 runner, and a protected tested backup. Rehearse schema 12 → 13 → 12 → 13 on fixture/restored data. Migration 13 creates only `oauth_clients`, `oauth_requests`, `oauth_grants`, and `oauth_tokens`; up/down must preserve legacy shares, capability hashes/raw tokens, roles, passkeys, sessions, API keys, existing authentication grants, generations, and ordering.
 2. Pause all relevant writers and stop all application instances before the approved migration or rollback. Use the [guarded maintenance sequence](#maintenance-sequence); an additive schema is not permission for mixed-version deployment. Keep the configured issuer/resource stable. Old migration runners can reject unknown schema versions, so use the compatible new runner, not an old image's automatic migration.
@@ -180,7 +197,7 @@ The disposable built-image migration/rollback/restore rehearsal passed; commands
 
 ### Invalidate restored OAuth state before startup
 
-A backup can revive a revoked family, a consumed code, or an old refresh token. With all application instances and writers stopped, restore into an isolated database and confirm a clean schema 13 using the compatible runner. Before any OAuth-capable service starts, run this OAuth-only transaction against the restored database:
+A backup can revive a revoked family, a consumed code, or an old refresh token. With all application instances and writers stopped, restore into an isolated database and confirm a clean schema 13 or 14 using the matching runner. For schema 14, also restore the original `ENCRYPTION_KEY` and bucket contents if configured. Before any OAuth-capable service starts, run this OAuth-only transaction against the restored database:
 
 ```sql
 BEGIN;
@@ -305,7 +322,7 @@ Compare the admin UUID with the preflight result and verify that all other exist
    ```
 
    PostgreSQL must be healthy before migration. Migration must complete before the combined new API/viewer starts. Dependencies are not restarted during application startup. Any failure must leave the application stopped; never automatically restart the old image or downgrade. A local Compose stop does not replace stopping external replicas in step 3.
-5. Before reopening service, run the ownership checks below and compare the original account's count with the recorded legacy count. Verify clean schema 13 for this release, the selected admin UUID and user roles with the role queries above, and the [OAuth upgrade checks](#oauth-upgrade-rollback-and-restore). Verify the new API and viewer together, direct navigation to `/login`, `/setup`, `/invite`, `/recover`, `/account`, `/manage/shares`, `/manage/api-keys`, and admin-only `/manage/invitations`, and unchanged public capability behavior.
+5. Before reopening service, run the ownership checks below and compare the original account's count with the recorded legacy count. Verify clean schema 14 for this release, the selected admin UUID and user roles with the role queries above, and the [OAuth upgrade checks](#oauth-upgrade-rollback-and-restore). Verify the new API and viewer together, direct navigation to `/login`, `/setup`, `/invite`, `/recover`, `/account`, `/manage/shares`, `/manage/api-keys`, `/manage/storage`, and admin-only `/manage/invitations`, and unchanged public capability behavior.
 6. With operator-supplied real keys, check that two keys in A can manage A's shares, B cannot inspect or revoke A's UUID (uniform 404), and B's list/count/search excludes A. Check saved-link retrieval and verification, key revocation, identity switching, and v1/v2 cursor rejection with page-one reset. A valid public capability still permits reads from either account. Resume writes only after operator verification.
 
 After schema 11, these queries are read-only. The first query enumerates accounts **for operators only**; the application has no enumeration route. Display names are not unique selectors:
@@ -402,7 +419,7 @@ Historical label-only rollback applied only with version 8 as latest and no late
 
 ## Backup, restore, and rollback
 
-PostgreSQL is authoritative for shares, plaintext share tokens, accounts, passkeys, API key hashes, sessions, temporary authentication grants, and OAuth clients/requests/grant families/token signatures. A schema-13 restore requires [OAuth-family invalidation and pending-request deletion before startup](#invalidate-restored-oauth-state-before-startup). Database backups include retained share tokens and can restore saved-link retrieval without a separate encryption key. Protect backups as secrets and define recovery point and recovery time objectives. Retain the original key and backup for any legacy encrypted tokens until their recovery is verified.
+PostgreSQL is authoritative for share metadata, inline Markdown, storage locations and encrypted credentials, plaintext share tokens, accounts, passkeys, API key hashes, sessions, temporary authentication grants, and OAuth clients/requests/grant families/token signatures. External Markdown also needs the [bucket and `ENCRYPTION_KEY`](#private-object-storage). A schema-13 or schema-14 restore requires [OAuth-family invalidation and pending-request deletion before startup](#invalidate-restored-oauth-state-before-startup). Database backups include retained share tokens and can restore saved-link retrieval without a separate encryption key. Protect backups as secrets and define recovery point and recovery time objectives. Retain the original key and backup for any legacy encrypted tokens until their recovery is verified.
 
 ```sh
 pg_dump --format=custom --dbname="$MORSEL_DATABASE_URL" --file=morsel.dump

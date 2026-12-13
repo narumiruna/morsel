@@ -8,6 +8,7 @@ import (
 func validEnvironment(t *testing.T) {
 	t.Helper()
 	t.Setenv("MORSEL_DATABASE_URL", "postgres://morsel:secret@db/morsel")
+	t.Setenv("ENCRYPTION_KEY", "")
 	t.Setenv("MORSEL_API_KEY", "")
 	t.Setenv("MORSEL_API_KEY_FILE", "")
 	t.Setenv("MORSEL_URL", "https://morsel.example.com/")
@@ -29,6 +30,26 @@ func TestLoadValidConfiguration(t *testing.T) {
 	}
 	if cfg.MaxRequestBytes <= cfg.MaxDocumentBytes {
 		t.Fatalf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestLoadEncryptionKey(t *testing.T) {
+	validEnvironment(t)
+	cfg, err := Load()
+	if err != nil || cfg.EncryptionKey != nil {
+		t.Fatal("empty key should disable only cloud storage")
+	}
+	valid := strings.Repeat("01aB", 16)
+	t.Setenv("ENCRYPTION_KEY", valid)
+	cfg, err = Load()
+	if err != nil || cfg.EncryptionKey == nil || cfg.EncryptionKey[0] != 1 || cfg.EncryptionKey[31] != 0xab {
+		t.Fatal("expected 32 decoded bytes")
+	}
+	for _, invalid := range []string{valid[:62], valid[:63], valid + "00", valid[:63] + "z", " " + valid, valid + "\n"} {
+		t.Setenv("ENCRYPTION_KEY", invalid)
+		if _, err := Load(); err == nil || err.Error() != "ENCRYPTION_KEY must contain exactly 64 hexadecimal digits" {
+			t.Fatal("invalid encryption key must produce a fixed configuration error")
+		}
 	}
 }
 

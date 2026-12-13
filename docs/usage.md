@@ -29,6 +29,22 @@ Sessions last 30 days from login and survive browser restarts; activity does not
 
 To switch accounts, log out, then select the intended passkey at `/login`. The UI shows account identity, refreshes it on focus and visibility restoration, and invalidates other tabs with secret-free `BroadcastChannel` events. Identity changes clear private state, saved links, one-time keys, and invitation links. Successful private browser responses carry a server-derived `X-Morsel-Account-ID`; missing or mismatched markers discard the response and refresh identity. Unauthenticated account state and errors need no marker. Bearer share writes and public capability reads do not use this browser identity marker. Mutations are not automatically replayed. This header is never an ownership selector.
 
+## Storage for new shares
+
+Open **Settings → Storage** at `/manage/storage`. PostgreSQL is the default. Changing it affects only new REST and MCP shares owned by your account. Existing links still use their original location. Readers use the same Morsel URLs and need no cloud account.
+
+If both cloud options are disabled, ask your server administrator to [configure the encryption key](deployment.md#private-object-storage). If you already have saved locations, the administrator must restore the original key. Do not enter the server key in this form.
+
+1. Create a **private** bucket. Give a dedicated credential permission to put, get and delete objects under `morsel/`. Do not enable public access or automatic expiration of live objects.
+2. Choose **Amazon S3** and enter the bucket and region (for example, `us-east-1`), or choose **Cloudflare R2** and enter the bucket and S3 API endpoint (`https://<account-id>.r2.cloudflarestorage.com`, including the jurisdiction if applicable). Use **Add a bucket** if another location is saved. Morsel derives the AWS endpoint and uses region `auto` for R2.
+3. Enter the S3-compatible access key ID and secret access key, plus the session token for temporary credentials. For R2, use the S3 credentials, not a Cloudflare management API token. Never send these values in chat, links or share content.
+4. Select **Test connection**. Morsel writes, reads and deletes a random test object without changing your settings. A failure can leave a test object. Check the endpoint, permissions and credentials before trying again.
+5. Select **Save**. Morsel repeats the check before saving a cloud location. Complete passkey verification if prompted. For local storage, select **PostgreSQL** and **Save**.
+
+Saving the same location replaces its credentials and selects it for new shares. To rotate keys, select the saved location and **Replace saved credentials**. Keep access to existing objects. Rotate temporary credentials before expiry; Morsel cannot refresh them automatically. Switching to another location retains the old credentials for existing links. The form never displays saved credentials.
+
+If a bucket is unavailable, writes to it fail instead of falling back to PostgreSQL. A failed object read does not use a view. Revocation blocks public access through Morsel but does not delete the object or restrict the bucket owner. The signed-in owner can still inspect the content. See [storage backup and recovery](deployment.md#private-object-storage).
+
 ## Connected apps
 
 Open **Connected apps** under `/account` to inspect only your account's OAuth connections. Each row shows the unverified app name, client ID, connection ID, resource, scope, creation time, expiry, and revocation state. Names are not verified identities and need not be unique. Match IDs, not names, when two apps or accounts use the same name.

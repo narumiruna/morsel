@@ -1,6 +1,6 @@
 # Design and security
 
-Morsel exposes the API and React viewer from one Go service on one domain. PostgreSQL is the only content store.
+Morsel exposes the API and React viewer from one Go service on one domain. PostgreSQL stores access rules, metadata and inline Markdown. An account can instead keep new Markdown bodies in its own private Amazon S3 or Cloudflare R2 bucket.
 
 ## How it works
 
@@ -11,6 +11,7 @@ flowchart LR
     Reader[Reader] -->|viewer and same-origin share API| Morsel
     Reader -->|browser fetches Gist Markdown| GitHub[GitHub Gist API]
     Morsel --> DB[(PostgreSQL)]
+    Morsel -->|Optional private Markdown bodies| Cloud[(S3 or R2)]
     Morsel -->|capability share URL| Client
 ```
 
@@ -24,7 +25,10 @@ sequenceDiagram
 
     Creator->>Morsel: POST /v1/shares (Bearer API key)
     Morsel->>Morsel: Generate capability and SHA-256 hash
-    Morsel->>DB: Store Markdown, capability hash, plaintext capability, optional preview metadata, and Instant View opt-in
+    opt Cloud storage selected
+        Morsel->>Bucket: Upload private Markdown under a random object key
+    end
+    Morsel->>DB: Store inline Markdown or object reference, capability, hash, limits and preview settings
     DB-->>Morsel: Share metadata
     Morsel-->>Creator: 201 JSON with id and capability URL
     Creator-->>Reader: Send share URL
@@ -33,13 +37,25 @@ sequenceDiagram
     Morsel-->>Viewer: React shell with optional Open Graph metadata
     Viewer->>Morsel: GET /v1/shares/RAW_CAPABILITY_TOKEN
     Morsel->>Morsel: Hash capability token
+    opt Object-backed share
+        Morsel->>DB: Read available reference for this capability
+        Morsel->>Bucket: Read private body and verify size and digest
+    end
     Morsel->>DB: Conditional UPDATE ... RETURNING
-    DB-->>Morsel: Markdown and incremented view count
+    DB-->>Morsel: Inline body if applicable and incremented count
     Morsel-->>Viewer: 200 share JSON (Cache-Control: no-store)
     Viewer->>Viewer: Sanitize and render Markdown
 ```
 
-The service handles `/`, `/example`, `/manage/shares`, `/manage/api-keys`, `/manage/invitations`, `/account`, `/login`, `/setup`, `/invite`, `/recover`, `/oauth/consent`, `/s/*`, `/gist/`, `/assets/*`, `/v1/*`, `/mcp`, explicit OAuth protocol and well-known routes, `/healthz`, and `/readyz` on one domain. Preview-enabled `/s/<token>` responses inject Open Graph metadata into the otherwise static viewer shell. Instant View shares additionally inject server-rendered GFM into the viewer root; the React viewer replaces it after loading in a browser. JavaScript and CSS remain static assets. Morsel has no Redis, object storage, queue, separate static host, or Node.js runtime server.
+The service handles `/`, `/example`, `/manage/shares`, `/manage/api-keys`, `/manage/storage`, `/manage/invitations`, `/account`, `/login`, `/setup`, `/invite`, `/recover`, `/oauth/consent`, `/s/*`, `/gist/`, `/assets/*`, `/v1/*`, `/mcp`, explicit OAuth protocol and well-known routes, `/healthz`, and `/readyz` on one domain. Preview-enabled `/s/<token>` responses inject Open Graph metadata into the otherwise static viewer shell. Instant View shares additionally inject server-rendered GFM into the viewer root; the React viewer replaces it after loading in a browser. JavaScript and CSS remain static assets. Morsel has no Redis, queue, separate static host, or Node.js runtime server.
+
+## Private object storage
+
+The browser-only `/v1/account/storage` GET returns owned locations, the current selection and `cloud_enabled`, never credentials. The flag indicates whether the server has a key, not whether the bucket is reachable. POST to that path saves settings; POST to `/v1/account/storage/test` only tests them. Both require exact Origin, session CSRF and recent passkey verification. Provider checks run outside authorization transactions. The service rechecks the session and account under lock before committing. Only an account's own location can be active. A composite foreign key binds each external share to its owner's location. Changing the selection never updates share rows.
+
+The Go server uses explicit per-location S3 credentials and official HTTPS destinations, not ambient credentials, proxies or redirects. AES-256-GCM binds encrypted credentials to the account and destination. The server decodes `ENCRYPTION_KEY` at startup. Without it, the server rejects cloud operations before provider I/O but still checks which location is active. This prevents accidental PostgreSQL fallback. The server never returns a direct object URL or redirects readers to the bucket. PostgreSQL still stores the derived administrative label and optional preview metadata; these can contain excerpts.
+
+Morsel uploads a new object before inserting its share. A definite SQL rejection triggers bounded cleanup. An ambiguous commit is not proof of failure: deleting the object could break a valid share. Cloud reads run outside database locks. Before returning content, Morsel verifies byte length and SHA-256 and conditionally increments views only if the same object is still available. Open Graph uses metadata alone. Instant View rechecks revocation after fetching the article; owner detail rechecks the session. Neither consumes a view.
 
 ## MCP transport and tool boundary
 
@@ -189,7 +205,7 @@ See the [hex share token decision record](decisions/0001-hex-share-tokens.md) fo
 - Preview is disabled when its metadata object is omitted. Hash-route URLs keep the capability out of the initial document request; preview metadata intentionally places it in `/s/<token>` so link crawlers can request the explicit title, description, optional image and locale, and canonical share URL.
 - Telegram Instant View is separately disabled by default. Enabling it exposes sanitized rendered Markdown in the initial HTML and permits Telegram to retain a cached copy outside Morsel's revocation controls.
 - Authentication attempts have rate and request-size limits. WebAuthn verification uses a maintained library; expiring flows are browser-bound, operation-bound, and single-use.
-- Request logs use route templates instead of token-bearing paths and omit bodies, authorization headers, cookies, operator tokens, WebAuthn payloads, raw API keys, OAuth credentials, PKCE verifiers, and authorization queries.
+- Request logs use route templates instead of token-bearing paths and omit bodies, authorization headers, cookies, bucket credentials, provider errors, operator tokens, WebAuthn payloads, raw API keys, OAuth credentials, PKCE verifiers, and authorization queries.
 - Authored HTML is disabled. Markdown from both Morsel shares and GitHub Gists passes through the same reviewed sanitation schema before trusted KaTeX and syntax-highlighting renderers run. KaTeX-generated SVG, MathML, and styles are retained.
 - Homepage URL validation accepts only known same-origin share/Gist viewer routes and exact HTTPS GitHub Gist routes. It performs no validation fetch, stores no pasted URL, and preserves fragment share routing. The bundled example needs no network API. The shared public header makes no account-state request.
 - Management navigation aborts obsolete reads and ceremonies. One-time keys remain in memory only; navigation warns before discarding an undismissed key. Section destinations are fixed internal routes, not arbitrary return URLs.

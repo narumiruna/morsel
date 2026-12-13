@@ -40,6 +40,7 @@ describe("parseRoute", () => {
   it("matches only explicit management and example routes", () => {
     expect(parseRoute("/manage/shares", "")).toEqual({ kind: "management", section: "shares" })
     expect(parseRoute("/manage/api-keys", "")).toEqual({ kind: "management", section: "api-keys" })
+    expect(parseRoute("/manage/storage", "")).toEqual({ kind: "management", section: "storage" })
     expect(parseRoute("/manage/invitations", "")).toEqual({
       kind: "management",
       section: "invitations",
@@ -50,6 +51,7 @@ describe("parseRoute", () => {
       "/manage/",
       "/manage/shares/",
       "/manage/security",
+      "/manage/storage/",
       "/manage/invitations/",
       "/manage/invitations/new",
       "/example/",

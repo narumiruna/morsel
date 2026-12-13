@@ -140,6 +140,11 @@ func TestOAuthMigrationUpDownUpPreservesAllLegacyState(t *testing.T) {
 			}
 		}
 	}
+	// Compare like schemas: later migrations can extend legacy tables.
+	if err := migrations.Run(ctx, pool, migrations.Up, 0); err != nil {
+		t.Fatal(err)
+	}
+	before = oauthLegacySnapshot(t, pool, legacyTables)
 	if err := migrations.Run(ctx, pool, migrations.Up, 0); err != nil {
 		t.Fatalf("idempotent up: %v", err)
 	}

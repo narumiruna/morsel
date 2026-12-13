@@ -5,7 +5,7 @@ export type Route =
   | { kind: "authentication"; mode: "login" | "recover" | "setup" | "invite" }
   | { kind: "account" }
   | { kind: "oauth-consent" }
-  | { kind: "management"; section: "shares" | "api-keys" | "invitations" }
+  | { kind: "management"; section: "shares" | "api-keys" | "storage" | "invitations" }
   | { kind: "example" }
   | { kind: "settings" }
   | { kind: "share"; token: string }
@@ -26,6 +26,7 @@ export function parseRoute(pathname: string, hash: string): Route {
   if (pathname === "/oauth/consent") return { kind: "oauth-consent" }
   if (pathname === "/manage/shares") return { kind: "management", section: "shares" }
   if (pathname === "/manage/api-keys") return { kind: "management", section: "api-keys" }
+  if (pathname === "/manage/storage") return { kind: "management", section: "storage" }
   if (pathname === "/manage/invitations") return { kind: "management", section: "invitations" }
   if (pathname === "/example") return { kind: "example" }
   if (pathname === "/settings") return { kind: "settings" }

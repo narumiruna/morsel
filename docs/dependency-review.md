@@ -16,6 +16,10 @@ The direct Go runtime modules use permissive licenses; Morsel is licensed under 
 
 All direct viewer runtime packages are MIT except DOMPurify, which is dual-licensed under MPL-2.0 or Apache-2.0. The Apache-2.0 option is compatible with distribution here. Transitive viewer packages report only MIT, Apache-2.0, BSD, ISC, BlueOak-1.0.0, CC0-1.0, Unlicense, MPL-2.0, and compatible dual-license expressions. No copyleft-only or unknown production license was found.
 
+### Object storage dependencies
+
+The private bucket client uses AWS SDK for Go v2 `v1.49.1`, `credentials` `v1.21.11`, `service/s3` `v1.118.1` and `smithy-go` `v1.30.0`. All four modules ship Apache-2.0 licenses. The client uses explicit credentials and a fixed HTTPS destination. SDK request logging and automatic SDK retries are disabled. No browser SDK or cloud configuration chain is required.
+
 ## Vulnerability evidence
 
 ```sh

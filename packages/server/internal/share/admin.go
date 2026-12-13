@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/narumiruna/morsel/packages/server/internal/storage"
 )
 
 var ErrLinkUnavailable = errors.New("original share link was not saved")
@@ -37,6 +38,19 @@ type AdminMetadata struct {
 type AdminDetail struct {
 	AdminMetadata
 	Content string `json:"content"`
+	object  objectRef
+}
+
+func (d *AdminDetail) External() bool { return d.object.id != nil }
+
+// LoadContent runs outside the account transaction. Reauthorize before returning it.
+func (d *AdminDetail) LoadContent(ctx context.Context, store *storage.Store) error {
+	if !d.External() {
+		return nil
+	}
+	content, err := d.object.read(ctx, store)
+	d.Content = content
+	return err
 }
 
 type AdminPage struct {
@@ -273,7 +287,10 @@ func (r *AdminRepository) Detail(ctx context.Context, id uuid.UUID) (AdminDetail
 		return AdminDetail{}, ErrNotFound
 	}
 	var detail AdminDetail
-	err := scanAdmin(r.tx.QueryRow(ctx, `SELECT `+adminColumnsSQL+`, content FROM shares WHERE id = $1 AND account_id = $2`, id, r.accountID), &detail.AdminMetadata, &detail.Content)
+	obj := &detail.object
+	err := scanAdmin(r.tx.QueryRow(ctx, `SELECT `+adminColumnsSQL+`, COALESCE(content, ''), `+objectColumns+`
+		FROM shares WHERE id = $1 AND account_id = $2`, id, r.accountID),
+		&detail.AdminMetadata, &detail.Content, &obj.owner, &obj.location, &obj.id, &obj.size, &obj.digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AdminDetail{}, ErrNotFound
 	}

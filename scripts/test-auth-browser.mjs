@@ -149,6 +149,7 @@ try {
   }
   delete env.MORSEL_API_KEY
   delete env.MORSEL_API_KEY_FILE
+  delete env.ENCRYPTION_KEY
   await run(join(directory, "migrate"), [], { env, quiet: true })
   // Inspect actual backend logs for secret disclosure without printing them.
   // The private file is removed with the disposable database and test output.

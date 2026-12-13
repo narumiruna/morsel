@@ -20,6 +20,7 @@ import {
   type ShareListState,
   ShareManagement,
 } from "../account/ShareManagement"
+import { StorageSettings, storageErrorMessage } from "../account/StorageSettings"
 import { AppHeader } from "../components/AppHeader"
 import { SettingsNavigation } from "../components/SettingsNavigation"
 import { formatDate } from "../formatDate"
@@ -27,7 +28,13 @@ import { useKeyDiscardWarning } from "../navigation"
 import { SettingsPage } from "./SettingsPage"
 import { LoadingPage } from "./StatusPage"
 
-export type AccountSection = "preferences" | "security" | "shares" | "api-keys" | "invitations"
+export type AccountSection =
+  | "preferences"
+  | "security"
+  | "shares"
+  | "api-keys"
+  | "storage"
+  | "invitations"
 
 export function AccountPage({ section = "security" }: { section?: AccountSection }) {
   const {
@@ -38,6 +45,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
     signedOut,
     notice: sessionNotice,
   } = useAccountSession()
+  const errorMessage = section === "storage" ? storageErrorMessage : accountErrorMessage
   const loadedSection = useRef(section)
   const [passkeys, setPasskeys] = useState<Passkey[]>([])
   const [keys, setKeys] = useState<APIKey[]>([])
@@ -139,7 +147,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
       .catch((failure: unknown) => {
         if (abort.signal.aborted) return
         if (failure instanceof AccountError && failure.status === 401) forgetSession()
-        setError(accountErrorMessage(failure))
+        setError(errorMessage(failure))
       })
       .finally(() => {
         if (!abort.signal.aborted) setLoading(false)
@@ -148,7 +156,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
       abort.abort()
       controller.current?.abort()
     }
-  }, [forgetSession, refreshAccount, refreshLists, section])
+  }, [forgetSession, refreshAccount, refreshLists, section, errorMessage])
 
   const run = async (
     action: (signal: AbortSignal) => Promise<void>,
@@ -184,7 +192,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
         }
       }
       if (!signal.aborted || (failure instanceof AccountError && failure.status === 401)) {
-        setError(accountErrorMessage(failure))
+        setError(errorMessage(failure))
       }
       return false
     } finally {
@@ -287,6 +295,22 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
             {section !== "shares" && (
               <SettingsNavigation section={section} isAdmin={account.role === "admin"} />
             )}
+            {section === "storage" &&
+              loadedSection.current === section &&
+              !(busy && busyAction === "Signing out…") &&
+              controller.current && (
+                <StorageSettings
+                  busy={busy}
+                  canVerify={supported}
+                  mutate={mutateAction}
+                  sessionSignal={controller.current.signal}
+                  onEdit={() => {
+                    setError("")
+                    setNotice("")
+                  }}
+                  onNotice={setNotice}
+                />
+              )}
             <div role="alert" className="account-error">
               {error}
             </div>
