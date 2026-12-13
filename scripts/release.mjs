@@ -3,7 +3,6 @@ import { appendFile, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import semver from "semver"
-import { runChangeset } from "./changeset.mjs"
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url))
 
@@ -28,7 +27,7 @@ export async function publishRepository(root = repositoryRoot, env = process.env
     .split("\n")
     .filter((tag) => tag.startsWith("v") && isStableVersion(tag.slice(1)))
   const latestTag = tags[0]
-  const { name, version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"))
+  const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"))
   if (!isStableVersion(version)) {
     throw new Error("The repository version must be a stable semantic version.")
   }
@@ -45,7 +44,7 @@ export async function publishRepository(root = repositoryRoot, env = process.env
       .filter(Boolean),
   )
 
-  // Recover the immutable tag before considering newer changesets on main.
+  // Recover the immutable tag before considering newer change notes on main.
   if (latestTag && !releasedTags.has(latestTag)) {
     try {
       run("git", ["merge-base", "--is-ancestor", `${latestTag}^{commit}`, "HEAD"])
@@ -55,15 +54,14 @@ export async function publishRepository(root = repositoryRoot, env = process.env
     return latestTag
   }
 
-  const plan = JSON.parse(await runChangeset(["status"], root))
-  if (plan.releases.some((release) => release.name === name && release.type !== "none")) return null
-
-  if (releasedTags.has(tag)) return null
-
-  const changelog = await readFile(join(root, "CHANGELOG.md"), "utf8")
-  if (!changelog.split("\n").includes(`## ${version}`)) {
-    throw new Error("CHANGELOG.md must contain the repository version.")
+  const plan = JSON.parse(run("changenote", ["status"]))
+  if (!Array.isArray(plan) || plan.some((release) => release.package !== "morsel")) {
+    throw new Error("Expected a changenote plan for the repository only.")
   }
+  if (plan.length > 0 || releasedTags.has(tag)) return null
+
+  // Require a unique changelog entry for this version before pushing its tag.
+  run("changenote", ["release-notes", "--package", "morsel", "--version", version])
 
   run("git", ["tag", tag])
   run("git", ["push", "origin", `refs/tags/${tag}`])

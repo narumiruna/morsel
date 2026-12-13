@@ -9,6 +9,7 @@ npm ci
 npm run dev --workspace @narumitw/morsel-viewer -- --host localhost --port 5173 --strictPort
 ```
 
+Install [changenote](#releases) for the release tests in root `npm run ci`.
 Run the workspace checks and browser tests:
 
 ```sh
@@ -308,43 +309,50 @@ For backend query/backfill measurements, run `go test -v ./internal/share -run '
 
 ## Releases
 
-Morsel keeps its repository version in the root `package.json`.
-Server, app, and client changes target `@narumitw/morsel`; do not version the
-client or private viewer workspace directly. The root version must not be older
-than the latest stable `vX.Y.Z` Git tag, even with pending changesets or an
-unreleased tag to recover. If it is behind, update only the root version and its
-two root lockfile version fields before preparing a version PR. Do not move
-published tags.
+Morsel uses [changenote](https://github.com/changenote/changenote) for version
+PRs. Its only target, `morsel`, reads the version of `@narumitw/morsel` from the
+root `package.json`. Use it for server, app, and client changes. Do not version
+the client or private viewer workspace directly.
 
-Add a changeset with the change:
+CI and Publish install the latest stable changenote CLI on each run. To install
+or update the local CLI with [uv](https://docs.astral.sh/uv/), run:
 
 ```sh
-npm run changeset -- add patch "Fix share rendering."
-npm run changeset -- status
+uv tool install --upgrade changenote
+changenote --version
 ```
 
-Use `minor` for a feature or `major` for a breaking change. The default target is
-`@narumitw/morsel`, the only release target. Commit the generated `.changeset/*.md`
-with the change. No-release changes need no changeset.
+From the repository root, add a note with a unique name and review the plan:
+
+```sh
+changenote add fix-share-rendering --patch morsel --message "Fix share rendering."
+changenote status
+```
+
+Use `--minor` for a feature or `--major` for a breaking change. Commit the generated
+`.changenote/*.md` with the change. If no release is needed, omit the note.
+Empty notes are invalid. The changelog uses the note text without adding commit
+IDs. Include a PR link in the note when it helps readers.
+
+The root version must not be older than the latest stable `vX.Y.Z` Git tag, even
+with pending notes or an unreleased tag to recover. If it is behind, update only
+the root version and its two root lockfile version fields before preparing a
+version PR. Do not move published tags.
 
 The **Publish** workflow runs on pushes to `main` and through manual dispatch:
 
-1. `changesets/action@v2` creates or updates the existing
-   `changeset-release/main` PR when nonempty changesets remain. Empty changesets
-   leave version files unchanged and skip PR creation.
-   - The action runs `npm run release:version` to apply the highest pending bump,
-     update the root changelog and lockfile, and remove consumed changesets. The
-     custom version command includes Morsel's root version, which stock
-     workspace discovery does not version.
-   - The action commits all changed release files through the GitHub API. Its PR
-     notes list changed workspace versions; review Morsel release notes in the
-     root `CHANGELOG.md`. PR creation needs the existing GitHub permissions.
-   - Review these changes and required CI results before merging the version pull request. Version PR preparation also runs when an older release is being recovered.
+1. After the tag check, `changenote/action/manage-pr` creates or updates the
+   `changenote-release/main` PR for pending notes. With no pending notes it
+   skips PR creation and closes any open PR it manages.
+   - The action runs `changenote version` to apply the highest requested bump
+     once, update the root changelog and npm lockfile, and remove consumed notes.
+   - Review the release summaries, file changes, and required CI results before
+     merging. Version PR preparation also runs when an older release is being recovered.
 2. After the version PR is merged and no root release remains pending,
    `npm run release` creates and pushes one Morsel `vX.Y.Z` tag from the checked-out
    `main` commit.
-   - The workflow publishes the container from that tag, creates the GitHub release, then calls **Deploy** with the same tag. GitHub release notes use generated commit notes; Changesets summaries remain in the root changelog.
-   - A completed version is a no-op on later pushes. An older version or a missing changelog entry fails before tagging.
+   - The workflow publishes the container from that tag, creates the GitHub release, then calls **Deploy** with the same tag. GitHub release notes use generated commit notes; change note summaries remain in the root changelog.
+   - A completed version is a no-op on later pushes. An older version or a missing or duplicate changelog entry fails before tagging.
 3. If container publication or GitHub release creation fails after tagging, manually rerun **Publish** on `main`.
    - The workflow recovers the same unreleased tag without moving it or creating another version.
    - If `main` already contains a newer prepared version, rerun **Publish** after recovery to publish that version.
@@ -359,13 +367,16 @@ Local release tests do not verify Actions authentication or updates to an existi
 
 Do not dispatch publication or merge a version PR only to test this behavior.
 
-To review a version change locally, run `npm run release:version` on a branch, then `npm run ci` and inspect the diff. This version command does not commit, tag, publish, or deploy. In contrast, `npm run release` is a CI publication command that can push a remote tag; do not use it to preview a release.
+To preview a version change on a clean local branch, run `npm ci` to populate the
+npm cache, then `npm run release:version`. This checks the root and workspace
+lockfile metadata before running `changenote version`, which refreshes the lockfile
+offline. Inspect the diff and run `npm run ci`. The preview does not commit,
+tag, publish, or deploy. Run `npm run test:release` for the release tests alone.
 
-Use the repository commands rather than the stock `npx changeset` CLI, which can
-version other workspaces. The version PR action itself does not publish npm
-packages, create package tags, or create GitHub releases. Morsel tag publication
-runs before version file preparation and does not need npm credentials or OIDC.
-Run `npm run test:release` to test the Morsel release tooling.
+Do not use `npm run release` for a preview. It can push a remote tag. The version
+PR action does not publish npm packages, push tags, or create GitHub releases.
+Morsel tag publication runs before version file preparation and does not need
+npm credentials or OIDC.
 
 **Deploy** is a reusable workflow called only after container publication and GitHub release creation succeed with a nonempty release tag. It checks out that exact tag and names the local image with the checked-out commit SHA, including recovery of an older unreleased tag. Tags pushed with `GITHUB_TOKEN` do not trigger another workflow; the direct call does not depend on that event. The deployment job appears inside the **Publish** run. Ordinary pushes that only prepare a version PR or find an already completed release do not deploy. Version-tag pushes from other credentials remain supported. Manual **Deploy** dispatch can select a trusted repository branch, including a PR head branch, and checks out the commit recorded for that dispatch. Use **Actions > Deploy > Run workflow > Use workflow from** to select the branch. This uses the existing deployment target, not an isolated preview; PR events and branch pushes do not deploy.
 

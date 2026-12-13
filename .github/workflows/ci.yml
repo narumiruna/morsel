@@ -82,8 +82,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - uses: changenote/action/setup@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
       - run: npm run test:release
-      - run: npm run changeset -- status
+      - run: changenote status
 
   auth-browser:
     runs-on: ubuntu-latest
