@@ -29,12 +29,7 @@ import { SettingsPage } from "./SettingsPage"
 import { LoadingPage } from "./StatusPage"
 
 export type AccountSection =
-  | "preferences"
-  | "security"
-  | "shares"
-  | "api-keys"
-  | "storage"
-  | "invitations"
+  "preferences" | "security" | "shares" | "api-keys" | "storage" | "invitations"
 
 export function AccountPage({ section = "security" }: { section?: AccountSection }) {
   const {

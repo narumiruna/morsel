@@ -160,6 +160,7 @@ async function signedIn(section: AccountSection = "api-keys") {
   await screen.findByRole("heading", {
     name: section === "security" ? "Passkeys" : section === "shares" ? "Manage shares" : "API keys",
   })
+  if (section === "security") await screen.findByText("No connected apps.")
   return result
 }
 

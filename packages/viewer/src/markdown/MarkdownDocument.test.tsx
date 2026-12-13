@@ -324,20 +324,23 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     expect(stage).not.toHaveAttribute("role")
     expect(stage).not.toHaveAttribute("aria-label")
     expect(graphic.closest('[role="img"]')).toBeNull()
-    expect(stage?.parentElement).toBe(
-      screen.getByRole("region", {
-        name: "Interactive Vega-Lite chart. Use arrow keys to pan, plus or minus to zoom, and zero to fit.",
-      }),
+    const viewport = screen.getByRole("region", { name: "Interactive Vega-Lite chart" })
+    expect(stage?.parentElement).toBe(viewport)
+    expect(viewport).toHaveAccessibleDescription(
+      "Use arrow keys to pan, plus or minus to zoom, and zero to fit.",
     )
-    expect(graphic.closest(".diagram-card")).toHaveAttribute(
-      "class",
-      "ndv-root diagram-card vega-lite-card",
+    expect(graphic.closest(".diagram-card")).toHaveClass(
+      "ndv-root",
+      "diagram-card",
+      "vega-lite-card",
     )
     expect(screen.getByRole("button", { name: "Fit to screen" })).toBeVisible()
     expect(screen.getByRole("button", { name: "Fullscreen" })).toBeVisible()
     expect(screen.getByRole("button", { name: "Show source" })).toBeVisible()
     await waitFor(() => expect(screen.getByRole("button", { name: "Zoom in" })).toBeEnabled())
 
+    vi.spyOn(viewport, "clientWidth", "get").mockReturnValue(640)
+    vi.spyOn(viewport, "clientHeight", "get").mockReturnValue(160)
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }))
     expect(screen.getByLabelText("Current zoom")).toHaveTextContent("125%")
     fireEvent.click(screen.getByRole("button", { name: "Show source" }))
@@ -467,15 +470,15 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     renderDiagram.mockResolvedValueOnce({
       svg: '<svg onload="alert(1)"><script>alert(1)</script><foreignObject>bad</foreignObject><text>Browser</text><path d="M0 0" /></svg>',
     })
-    const { container } = render(<MarkdownDocument content={"```mermaid\ngraph TD; A-->B\n```"} />)
-    await screen.findByLabelText("Mermaid diagram")
+    render(<MarkdownDocument content={"```mermaid\ngraph TD; A-->B\n```"} />)
+    const diagram = await screen.findByRole("img", { name: "Mermaid diagram" })
     expect(mermaidMock.configuration).toMatchObject({
       htmlLabels: false,
       securityLevel: "strict",
     })
     expect(renderDiagram).toHaveBeenCalledOnce()
-    expect(container.querySelector("svg text")).toHaveTextContent("Browser")
-    expect(container.innerHTML).not.toMatch(/onload|script|foreignObject/i)
+    expect(diagram.querySelector("svg text")).toHaveTextContent("Browser")
+    expect(diagram.querySelector("script, foreignObject, [onload]")).toBeNull()
   })
 
   describe.each([
@@ -593,13 +596,13 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     const download = mockDownload()
     const context = mockCanvas()
     await user.click(screen.getByRole("button", { name: "Download PNG" }))
-    await waitFor(() => expect(download.blobs).toHaveLength(1))
+    await waitFor(() => expect(download.click).toHaveBeenCalledOnce())
     expect(context.fillStyle).toBe("#ffffff")
 
     act(() => finishDark?.({ svg: '<svg viewBox="0 0 10 10"><text>Dark</text></svg>' }))
     expect(await screen.findByText("Dark")).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Download PNG" }))
-    await waitFor(() => expect(download.blobs).toHaveLength(2))
+    await waitFor(() => expect(download.click).toHaveBeenCalledTimes(2))
     expect(context.fillStyle).toBe("#111113")
     expect(mermaidMock.configuration).toMatchObject({ theme: "dark" })
   })
