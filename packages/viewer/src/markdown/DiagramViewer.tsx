@@ -21,6 +21,7 @@ export function DiagramViewer({ appearance = "light", kind, ...props }: DiagramV
   return (
     <Viewer
       {...props}
+      toolbar="classic"
       background={appearance === "dark" ? "#111113" : "#ffffff"}
       filename={graphicClassName}
       graphicName={isChart ? "Vega-Lite chart" : "Mermaid diagram"}

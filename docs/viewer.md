@@ -55,6 +55,8 @@ Mermaid sanitation, Vega resource policy, renderer lifecycles, theme selection,
 and source/render limits. The package is developed and released in the separate
 [diagram-viewer repository](https://github.com/narumiruna/diagram-viewer).
 
+Morsel uses the classic toolbar for Mermaid diagrams and Vega-Lite charts. It keeps all controls above the graphic and avoids the Overview thumbnails, which require `blob:` images that Morsel's content security policy blocks.
+
 ## Mermaid diagram controls
 
 Mermaid diagrams open fitted to the available space without upscaling. Use **Reset zoom** to restore a readable size, which may crop a large diagram, or **Fit to screen** to display the entire diagram. Pan by dragging or using the arrow keys. Zoom with the toolbar, `+`/`-`, or `Ctrl`/`Command` plus the mouse wheel. Press `0` to fit the diagram.
