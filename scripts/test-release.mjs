@@ -507,7 +507,7 @@ test("workflow uses changenote for version PRs before the existing deployment ch
   const publish = workflow.split("\n  publish:\n")[1]?.split(/\n {2}[\w-]+:\n/)[0]
   assert.ok(publish, "Publish must retain the repository publication job")
   assert.match(publish, /if: github.ref == 'refs\/heads\/main'/)
-  assert.match(publish, /node-version: \^26\.15\.1/)
+  assert.match(publish, /node-version: 26/)
   assert.match(publish, /permissions:\n {6}contents: write\n {6}pull-requests: write/)
   assert.match(publish, /uses: changenote\/action\/setup@[a-f0-9]{40}/)
   assert.match(publish, /uses: changenote\/action\/manage-pr@[a-f0-9]{40}/)
