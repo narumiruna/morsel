@@ -19,7 +19,7 @@ require (
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/ory/fosite v0.49.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/text v0.45.0
 )
