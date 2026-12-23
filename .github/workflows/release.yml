@@ -43,7 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
         run: npm run release
-      - uses: changenote/action/manage-pr@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
+      - uses: changenote/action/manage-pr@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         with:
           cli-path: ${{ steps.changenote.outputs.cli-path }}
           base-branch: main
