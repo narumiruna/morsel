@@ -2464,9 +2464,11 @@ components:
           type: string
           format: date-time
         expires_at:
+          x-omitempty: true
           type: [string, "null"]
           format: date-time
         max_views:
+          x-omitempty: true
           type: [integer, "null"]
           format: int64
         preview:
@@ -2484,9 +2486,11 @@ components:
           type: string
           format: date-time
         expires_at:
+          x-omitempty: true
           type: [string, "null"]
           format: date-time
         max_views:
+          x-omitempty: true
           type: [integer, "null"]
           format: int64
         view_count:
@@ -2494,6 +2498,7 @@ components:
           format: int64
           minimum: 1
         views_remaining:
+          x-omitempty: true
           type: [integer, "null"]
           format: int64
           minimum: 0
