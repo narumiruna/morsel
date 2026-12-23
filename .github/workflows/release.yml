@@ -30,7 +30,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - uses: changenote/action/setup@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
+      - uses: changenote/action/setup@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         id: changenote
       - run: node scripts/check-release-lock.mjs
       - name: Verify latest main
