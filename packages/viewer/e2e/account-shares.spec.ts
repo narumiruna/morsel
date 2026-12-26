@@ -15,7 +15,7 @@ async function revokeShare(page: Page, label: string) {
   ).toBeFocused()
 }
 
-async function mockAccount(page: Page) {
+async function mockAccount(page: Page, maxViews = 5) {
   let expiredSession = false
   let revoked = false
   let publicRequests = 0
@@ -27,7 +27,7 @@ async function mockAccount(page: Page) {
     link_available: true,
     created_at: created,
     expires_at: null,
-    max_views: 5,
+    max_views: maxViews,
     view_count: 2,
     revoked_at: revoked ? created : null,
     status: revoked ? "revoked" : "active",
@@ -142,6 +142,19 @@ async function mockAccount(page: Page) {
     },
   }
 }
+
+test("long view limits leave room for the copy button at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const maxViews = 1e18
+  await mockAccount(page, maxViews)
+  await page.goto("/manage/shares")
+  const views = page.getByText(`2 / ${maxViews}`, { exact: true })
+  const copy = page.getByRole("button", { name: "Copy link for Historical share" })
+  await expect(views).toBeVisible()
+  await expect(copy).toBeInViewport({ ratio: 1 })
+  const right = await views.evaluate((element) => element.getBoundingClientRect().right)
+  expect(right).toBeLessThan(await copy.evaluate((element) => element.getBoundingClientRect().left))
+})
 
 for (const direction of ["Next", "Previous"]) {
   test(`preserves pagination focus while loading the ${direction} page`, async ({ page }) => {

@@ -369,7 +369,7 @@
 
   .account-shares .share-table tbody tr {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.25rem 0.5rem;
     border-top: 1px solid var(--gray-a5);
