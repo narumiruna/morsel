@@ -44,7 +44,12 @@ describe("HomePage", () => {
     expect(input).toHaveAccessibleDescription(expect.stringContaining("Use a share URL"))
     expect(screen.getByRole("button", { name: "Open document" })).toHaveAttribute("type", "submit")
     const shortcut = screen.getByRole("link", { name: /Field notes: Kyoto/ })
-    expect(shortcut).toHaveAttribute("href", "/example")
+    expect(shortcut).toHaveAttribute("href", "/example?story=kyoto")
+    expect(screen.getByRole("link", { name: "Film schedule" })).toHaveAttribute("href", "/example")
+    expect(screen.getByRole("link", { name: "Interactive calculator" })).toHaveAttribute(
+      "href",
+      "/example?format=html",
+    )
     const hint = screen.getByText(/Use a share URL/)
     expect(hint).not.toBeVisible()
     await userEvent.setup().click(screen.getByText("Supported links"))

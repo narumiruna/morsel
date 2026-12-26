@@ -109,11 +109,20 @@ alert("escaped")
     expect(screen.getByRole("heading", { name: "Heading" })).toBeInTheDocument()
     expect(container.querySelector("del")).toHaveTextContent("strike")
     expect(container.querySelector("table")).toBeInTheDocument()
-    expect(container.querySelector('input[type="checkbox"]')).toBeDisabled()
+    expect(screen.getByRole("checkbox", { name: "done" })).toBeDisabled()
     expect(container.querySelector("blockquote")).toHaveTextContent("quote")
     expect(container.querySelector("script")).not.toBeInTheDocument()
     expect(container.innerHTML).not.toContain("data-evil")
   })
+
+  it.each(["\n", "\n\n"])(
+    "labels each nested checkbox with only its own task (separator %j)",
+    (separator) => {
+      render(<MarkdownDocument content={`- [ ] **Parent**${separator}  - [x] Child`} />)
+      expect(screen.getByRole("checkbox", { name: "Parent" })).not.toBeChecked()
+      expect(screen.getByRole("checkbox", { name: "Child" })).toBeChecked()
+    },
+  )
 
   it("highlights fenced code without changing its source", () => {
     const { container } = render(

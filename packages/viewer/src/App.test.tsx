@@ -235,7 +235,7 @@ describe("App", () => {
     expect(write).toHaveBeenLastCalledWith(window.location.href)
     await act(async () => failCopy())
     expect(document.execCommand).not.toHaveBeenCalled()
-    expect(screen.getByRole("status")).toHaveTextContent("Link copied")
+    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent("Link copied")
   })
 
   it("fetches exactly once in StrictMode and actions do not refetch", async () => {

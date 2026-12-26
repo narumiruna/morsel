@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>放映試算 · 碼頭露天戲院</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 1rem/1.65 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        color: #f4f6fb;
+        background: #101b28;
+      }
+      body {
+        display: grid;
+        align-items: center;
+        min-block-size: 100dvh;
+        margin: 0;
+      }
+      main {
+        inline-size: min(88%, 52rem);
+        margin-inline: auto;
+        padding-block: 3rem;
+      }
+      h1 {
+        font-size: clamp(1.65rem, 1.1rem + 2vw, 2.7rem);
+        line-height: 1.35;
+        margin-block: 0.45rem 1.3rem;
+      }
+      p { margin: 0; }
+      p, dt { color: #bbcadc; }
+      .venue { font-size: 0.9rem; letter-spacing: 0.1em; color: #f3be7a; }
+      dl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.2rem 2.2rem;
+        margin-block: 2rem 1.1rem;
+      }
+      dd { margin: 0; font-size: clamp(1.65rem, 1rem + 2.1vw, 2.8rem); font-weight: 640; }
+      .track { display: flex; gap: 3px; margin-block: 1.3rem 0.65rem; }
+      .track span {
+        display: grid;
+        place-items: center;
+        min-inline-size: 0;
+        min-block-size: 2.6rem;
+        border-radius: 0.3rem;
+        font-weight: 600;
+        font-size: 0.94rem;
+      }
+      #bar { background: #586a80; }
+      .track span:nth-child(2) { background: #08796e; flex: 32; }
+      .track span:nth-child(3) { background: #3165b3; flex: 46; }
+      .track span:last-child { background: #ad4721; flex: 24; }
+      .caption { font-size: 0.87rem; }
+      section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+        gap: 1.25rem 2.75rem;
+        margin-block: 2rem 1rem;
+        /* Leave room for Morsel's floating HTML tools button. */
+        padding-inline-end: max(0px, 4.25rem - 6vw);
+      }
+      label { display: flex; justify-content: space-between; gap: 0.75rem; }
+      label b { color: #ffd099; }
+      input {
+        margin: 0;
+        inline-size: 100%;
+        block-size: 2.65rem;
+        accent-color: #ffc47a;
+        cursor: pointer;
+      }
+      output { display: block; font-size: 1.06rem; color: #ffce8d; margin-block: 0.8rem 1.4rem; }
+      output.ok { color: #8edfc2; }
+      .buttons { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+      button {
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid #8193a3;
+        background: transparent;
+        border-radius: 0.5rem;
+        padding: 0.58rem 1rem;
+      }
+      #fit { background: #e6f1fa; border-color: transparent; color: #142437; font-weight: bold; }
+      button:disabled { opacity: 0.55; cursor: default; }
+      :focus-visible { outline: 3px solid #ffcb82; outline-offset: 4px; }
+      @media (max-width: 43rem) {
+        main { padding-block: 1.6rem; }
+        dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; margin-block: 1rem; }
+        .track { margin-block-start: 0.8rem; }
+        section { margin-block: 1.3rem 0.6rem; gap: 0.62rem; padding-inline-end: 3.1rem; }
+        output { margin-block: 0.5rem 1rem; }
+        button { font-size: 0.93rem; padding-inline: 0.72rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="venue">海風鎮　/　碼頭露天戲院</p>
+      <h1>看完片尾，趕得上車嗎？</h1>
+      <p>三部片連映 102 分鐘。散場後走到月台要 12 分鐘，還需預留 2 分鐘上車。</p>
+      <dl>
+        <div><dt>開場</dt><dd id="start"></dd></div>
+        <div><dt>散場</dt><dd id="end"></dd></div>
+        <div><dt>抵達月台</dt><dd id="arrive"></dd></div>
+        <div><dt>末班車</dt><dd>21:10</dd></div>
+      </dl>
+      <div class="track" aria-hidden="true">
+        <span id="bar"></span><span>32</span><span>46</span><span>24</span>
+      </div>
+      <p class="caption">依序為導讀、鹽花、造船的人、渡口（分鐘）</p>
+      <section aria-label="調整放映時間">
+        <div>
+          <label for="delay">延後開場 <b id="delayText" aria-hidden="true"></b></label>
+          <input type="range" id="delay" min="0" max="20" step="1" value="0">
+        </div>
+        <div>
+          <label for="intro">映前導讀 <b id="introText" aria-hidden="true"></b></label>
+          <input type="range" id="intro" min="0" max="20" step="1" value="14">
+        </div>
+      </section>
+      <output for="delay intro" id="result"></output>
+      <div class="buttons">
+        <button type="button" id="fit">自動調整導讀</button>
+        <button type="button" id="reset">原訂 18 分鐘</button>
+      </div>
+    </main>
+    <script>
+      const get = id => document.getElementById(id)
+      const delay = get("delay")
+      const intro = get("intro")
+      const films = 32 + 46 + 24
+      const walk = 12
+      const boarding = 2
+      const lastTrain = 21 * 60 + 10
+
+      function clock(minutes) {
+        return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
+      }
+
+      const opening = () => 19 * 60 + delay.valueAsNumber
+      const introLimit = () => lastTrain - opening() - films - walk - boarding
+
+      function update() {
+        const start = opening()
+        const end = start + intro.valueAsNumber + films
+        const remaining = lastTrain - end - walk
+        const maxIntro = introLimit()
+
+        for (const control of [delay, intro]) {
+          const text = `${control.value} 分鐘`
+          get(`${control.id}Text`).textContent = text
+          control.setAttribute("aria-valuetext", text)
+        }
+        get("start").textContent = clock(start)
+        get("end").textContent = clock(end)
+        get("arrive").textContent = clock(end + walk)
+        get("bar").style.flex = intro.value
+        get("bar").style.display = intro.valueAsNumber ? "grid" : "none"
+        get("bar").textContent = intro.valueAsNumber >= 10 ? intro.value : ""
+
+        const result = get("result")
+        result.classList.toggle("ok", remaining >= boarding)
+        if (maxIntro < 0) {
+          result.textContent = `取消導讀也差 ${-maxIntro} 分鐘，請安排接駁。`
+        } else if (remaining < boarding) {
+          result.textContent = `導讀要縮短 ${boarding - remaining} 分鐘，最多能講 ${maxIntro} 分鐘。`
+        } else {
+          result.textContent = `趕得上！抵達月台後有 ${remaining} 分鐘上車。導讀最多能講 ${maxIntro} 分鐘。`
+        }
+        get("fit").disabled = maxIntro < 0
+      }
+
+      for (const control of [delay, intro]) control.addEventListener("input", update)
+      get("fit").onclick = () => {
+        intro.value = introLimit()
+        update()
+      }
+      get("reset").onclick = () => {
+        delay.value = 0
+        intro.value = 18
+        update()
+      }
+      update()
+    </script>
+  </body>
+</html>

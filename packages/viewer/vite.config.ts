@@ -18,6 +18,10 @@ const apiProxy = {
 }
 
 export default defineConfig({
+  build: {
+    // The viewer's font-src 'self' policy excludes inline KaTeX fonts.
+    assetsInlineLimit: (path) => (/\.(woff2?|ttf)$/.test(path) ? false : undefined),
+  },
   plugins: [
     react(),
     {

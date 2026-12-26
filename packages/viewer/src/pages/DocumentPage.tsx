@@ -31,8 +31,9 @@ function HTMLPreview({ content }: { content: string }) {
 export function DocumentPage({
   badges,
   navigation,
+  lang,
   ...document
-}: DocumentProps & { badges?: ReactNode; navigation?: ReactNode }) {
+}: DocumentProps & { badges?: ReactNode; navigation?: ReactNode; lang?: string }) {
   const [raw, setRaw] = useState(false)
   const actions = { ...document, raw, onToggle: () => setRaw((value) => !value) }
   const source = (
@@ -57,7 +58,7 @@ export function DocumentPage({
         <div className="document-meta">{badges}</div>
         <DocumentActions key={document.filename} {...actions} />
       </AppHeader>
-      <main className="share-view" aria-label={document.filename}>
+      <main className="share-view" aria-label={document.filename} lang={lang}>
         {navigation}
         {raw ? source : <MarkdownDocument content={document.content} />}
       </main>

@@ -48,7 +48,7 @@ export function App() {
       page = <AccountPage section={route.kind === "account" ? "security" : route.section} />
       break
     case "example":
-      page = <ExamplePage />
+      page = <ExamplePage search={location.search} />
       break
     case "settings":
       page = <AccountPage section="preferences" />

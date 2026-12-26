@@ -14,7 +14,7 @@ Supported formats:
 
 Other origins, credentials, query parameters, extra route segments, and unsupported fragments are rejected. Use the configured origin exactly, including a non-default development port. Fragment share URLs keep the capability out of the document request.
 
-Select **Field notes: Kyoto** below the form to open `/example`. The bundled example makes no share, Gist, or account request and needs no credentials.
+Below the form, select **Film schedule** for the Markdown example at `/example`, **Interactive calculator** for the [HTML example](viewer.md#interactive-html) at `/example?format=html`, or **Field notes: Kyoto** for the illustrated guide at `/example?story=kyoto`. These examples need no credentials and make no share, Gist, or account requests.
 
 ## Account and client keys
 

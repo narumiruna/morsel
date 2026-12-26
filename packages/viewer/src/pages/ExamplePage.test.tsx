@@ -16,19 +16,39 @@ vi.mock("mermaid", () => ({
   },
 }))
 
+function renderExample(search: string) {
+  return render(
+    <ThemeProvider>
+      <Tooltip.Provider>
+        <ExamplePage search={search} />
+      </Tooltip.Provider>
+    </ThemeProvider>,
+  )
+}
+
 describe("ExamplePage", () => {
+  it("shows the film schedule in the Markdown reader by default", async () => {
+    const { container } = renderExample("")
+    expect(screen.getByRole("main")).toHaveAttribute("lang", "zh-Hant")
+    expect(screen.getByRole("heading", { name: "字幕跑完，先別開燈" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "開啟全頁互動試算器" })).toHaveAttribute(
+      "href",
+      "/example?format=html",
+    )
+    expect(container.querySelector(".katex-display")).toBeInTheDocument()
+    expect(container.querySelector("code.hljs.language-js")).toBeInTheDocument()
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4)
+    expect(screen.getByRole("table")).toBeInTheDocument()
+    expect(container.querySelector("img, iframe, video, audio, details")).toBeNull()
+    expect(await axe.run(container).then((result) => result.violations)).toEqual([])
+  })
+
   it("renders a local Markdown fixture and reader controls without any requests", async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal("fetch", fetchMock)
     const user = userEvent.setup()
     const copy = vi.spyOn(navigator.clipboard, "writeText")
-    const { container } = render(
-      <ThemeProvider>
-        <Tooltip.Provider>
-          <ExamplePage />
-        </Tooltip.Provider>
-      </ThemeProvider>,
-    )
+    const { container } = renderExample("?story=kyoto")
     expect(screen.getByRole("heading", { name: "Field notes: Kyoto" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Reading Markdown" })).toBeInTheDocument()
     const header = within(screen.getByRole("banner"))

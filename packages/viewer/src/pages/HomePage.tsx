@@ -1,5 +1,5 @@
 import { ArrowRightIcon, ArrowTopRightIcon, Link2Icon } from "@radix-ui/react-icons"
-import { Button, Heading, Text } from "@radix-ui/themes"
+import { Button, Heading, Link, Text } from "@radix-ui/themes"
 import { type FormEvent, useRef, useState } from "react"
 import { parseDocumentUrl } from "../documentUrl"
 import "../styles/home.css"
@@ -78,7 +78,7 @@ export function HomePage() {
           </p>
         </details>
       </form>
-      <a className="example-link" href="/example">
+      <a className="example-link" href="/example?story=kyoto">
         <img src="/kyoto.webp" width="1200" height="500" alt="" />
         <span>
           <small>Example document</small>
@@ -87,6 +87,10 @@ export function HomePage() {
         </span>
         <ArrowTopRightIcon width="18" height="18" aria-hidden="true" />
       </a>
+      <Text as="p" color="gray" size="2">
+        More examples: <Link href="/example">Film schedule</Link> ·{" "}
+        <Link href="/example?format=html">Interactive calculator</Link>
+      </Text>
     </section>
   )
 }

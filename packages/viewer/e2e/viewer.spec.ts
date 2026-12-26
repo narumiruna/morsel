@@ -500,13 +500,18 @@ test("one Markdown header keeps actions keyboard accessible across widths on the
   expect(reads).toBe(1)
 })
 
-test("the bundled example downloads locally from the same reader header", async ({ page }) => {
+async function blockExampleAPIs(page: Page) {
   const requests: string[] = []
-  await page.route("**/v1/shares/**", (route) => {
+  await page.route(/\/v1\/|api\.github\.com/, (route) => {
     requests.push(route.request().url())
     return route.abort()
   })
-  await page.goto("/example")
+  return requests
+}
+
+test("the Kyoto example downloads locally from the same reader header", async ({ page }) => {
+  const requests = await blockExampleAPIs(page)
+  await page.goto("/example?story=kyoto")
   await expect(page.getByRole("heading", { name: "Field notes: Kyoto" })).toBeVisible()
   const illustration = page.getByRole("img", { name: "Autumn in Kyoto" })
   await expect(illustration).toHaveAttribute("src", "/kyoto.webp")
@@ -519,5 +524,62 @@ test("the bundled example downloads locally from the same reader header", async 
   }
   const example = await readFile(new URL("../src/pages/example.md", import.meta.url), "utf8")
   await expectMarkdownDownload(page, "morsel-example.md", example)
+  expect(requests).toEqual([])
+})
+
+test("the bundled schedule renders and downloads without an API request", async ({ page }) => {
+  const errors: string[] = []
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text())
+  })
+  const requests = await blockExampleAPIs(page)
+  await page.goto("/")
+  await page.getByRole("link", { name: "Film schedule" }).click()
+  await expect(page).toHaveURL(/\/example$/)
+  await expect(page.getByRole("heading", { name: "字幕跑完，先別開燈" })).toBeVisible()
+  for (const viewport of readerViewports) {
+    await page.setViewportSize(viewport)
+    await expectReaderLayout(page)
+    await expect(page.locator(".vega-lite-chart svg")).toBeInViewport()
+  }
+  const example = await readFile(new URL("../src/pages/screening.md", import.meta.url), "utf8")
+  await expectMarkdownDownload(page, "screening.md", example)
+  await page.getByRole("heading", { name: "如果開場延誤了" }).scrollIntoViewIfNeeded()
+  await expect(page.locator(".mermaid-diagram > svg")).toBeVisible()
+  await expect(page.locator(".katex-display")).toBeVisible()
+  await expect(page.locator("article details")).toHaveCount(0)
+  await checkAxe(page)
+  expect(errors).toEqual([])
+  expect(requests).toEqual([])
+})
+
+test("the schedule links to a standalone calculator in the HTML reader", async ({ page }) => {
+  const requests = await blockExampleAPIs(page)
+  await page.goto("/example")
+  await page.getByRole("link", { name: "開啟全頁互動試算器" }).click()
+  await expect(page).toHaveURL(/\/example\?format=html$/)
+  const frame = page.frameLocator(".html-preview").locator("iframe")
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts")
+  const calculator = frame.contentFrame()
+  const result = calculator.getByRole("status")
+  const fit = calculator.getByRole("button", { name: "自動調整導讀" })
+  const delay = calculator.getByRole("slider", { name: "延後開場" })
+  await expect(result).toContainText("趕得上")
+  await calculator.getByRole("button", { name: "原訂 18 分鐘" }).click()
+  await expect(result).toContainText("縮短 4 分鐘")
+  await delay.fill("14")
+  await fit.click()
+  await expect(calculator.getByRole("slider", { name: "映前導讀" })).toHaveValue("0")
+  await expect(result).toContainText("趕得上")
+  await delay.fill("15")
+  await expect(result).toContainText("安排接駁")
+  await expect(fit).toBeDisabled()
+
+  await page.getByRole("button", { name: "HTML tools" }).click()
+  await page.getByRole("button", { name: "Show raw HTML" }).click()
+  const html = await readFile(new URL("../src/pages/screening.html", import.meta.url), "utf8")
+  await expect(page.locator(".raw-markdown")).toHaveText(html)
+  await page.goBack()
+  await expect(page.getByRole("article")).toBeVisible()
   expect(requests).toEqual([])
 })
