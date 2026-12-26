@@ -94,6 +94,55 @@ test("renders inline Vega-Lite data and blocks external resources", async ({ pag
   expect(externalRequests).toEqual([])
 })
 
+test("fits container-width charts on resize without stretching fixed-width charts", async ({
+  page,
+}) => {
+  const bar = {
+    height: 160,
+    data: {
+      values: [
+        { week: "W1", requests: 120 },
+        { week: "W2", requests: 180 },
+      ],
+    },
+    mark: "bar",
+    encoding: {
+      x: { field: "week", type: "nominal" },
+      y: { field: "requests", type: "quantitative" },
+    },
+  }
+  const specs = [
+    { ...bar, width: "container" },
+    { ...bar, width: 250, autosize: { type: "fit-x", contains: "padding" } },
+  ]
+  await mockShare(
+    page,
+    specs.map((spec) => `\`\`\`vega-lite\n${JSON.stringify(spec)}\n\`\`\``).join("\n\n"),
+  )
+  await page.goto(`#/s/${token}`)
+
+  const cards = page.locator(".vega-lite-card")
+  const viewport = cards.first().getByRole("region", { name: /Interactive Vega-Lite chart/ })
+  const svg = viewport.locator("svg")
+  await expect(svg).toBeVisible()
+  for (const width of [1280, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const available = await viewport.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return (
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight)
+      )
+    })
+    expect(available).toBeGreaterThan(250)
+    await expect
+      .poll(() => svg.evaluate((element: SVGSVGElement) => element.viewBox.baseVal.width))
+      .toBe(available)
+    await expect(cards.nth(1).locator(".vega-lite-render")).toHaveCSS("width", "250px")
+  }
+})
+
 test("themes the frame without recoloring chart data or rewriting the source", async ({ page }) => {
   const source = JSON.stringify({
     data: { values: [{ week: "W1", value: 42 }] },

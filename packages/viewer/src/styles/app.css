@@ -621,6 +621,15 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
   padding-block: 0.5rem;
 }
 
+/* The zoom stage takes its width from the SVG, so Vega must measure the viewport instead. */
+.vega-lite-card .diagram-viewport {
+  container-type: inline-size;
+}
+
+.vega-lite-render[data-container-width] {
+  inline-size: 100cqi;
+}
+
 .vega-lite-chart svg {
   display: block;
   max-width: none;
