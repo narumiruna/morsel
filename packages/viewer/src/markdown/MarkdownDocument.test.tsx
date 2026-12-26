@@ -369,8 +369,7 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     expect(vegaEmbedMock.mock.calls[0]?.[2]).toMatchObject({ theme: undefined })
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     await waitFor(() => expect(vegaEmbedMock).toHaveBeenCalledTimes(2))
     expect(finalizeChart).toHaveBeenCalledOnce()
     expect(vegaEmbedMock.mock.calls[1]?.[2]).toMatchObject({ theme: "dark" })
@@ -388,15 +387,13 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     const card = chart.closest(".diagram-card")
     expect(card).toHaveAttribute("data-ndv-theme", "drafting")
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Modern gallery" }))
+    await user.click(screen.getByRole("radio", { name: "Modern gallery" }))
     expect(card).toHaveAttribute("data-ndv-theme", "gallery")
     expect(vegaEmbedMock).toHaveBeenCalledOnce()
     expect(vegaEmbedMock.mock.calls[0]?.[1]).toEqual(JSON.parse(source))
 
     vegaEmbedMock.mockRejectedValueOnce(new Error("theme failed"))
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     expect(await screen.findByText("This Vega-Lite chart could not be rendered.")).toBeVisible()
     expect(chart).toBeVisible()
     expect(card).toHaveAttribute("data-ndv-theme", "gallery")
@@ -447,8 +444,7 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     await waitFor(() => expect(vegaEmbedMock).toHaveBeenCalledOnce())
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     expect(await screen.findByText("Current dark chart")).toBeVisible()
 
     await act(async () => finishLight?.())
@@ -622,10 +618,9 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
         <MarkdownDocument content={"```mermaid\ngraph TD; A-->B\n```"} />
       </ThemeProvider>,
     )
-    expect(await screen.findByText("Light")).toBeVisible()
+    expect(await screen.findByText("Light", { selector: "text" })).toBeVisible()
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     await screen.findByText("Refreshing diagram…")
     expect(screen.getByText("Light", { selector: "text" }).closest(".diagram-card")).toHaveClass(
       "diagram-light",
@@ -660,8 +655,7 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     const card = (await screen.findByText("Original")).closest(".diagram-card")
     expect(card).toHaveAttribute("data-ndv-theme", "gallery")
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Soft reading" }))
+    await user.click(screen.getByRole("radio", { name: "Soft reading" }))
     expect(await screen.findByText("This Mermaid diagram could not be rendered.")).toBeVisible()
     expect(screen.getByText("Original")).toBeVisible()
     expect(card).toHaveAttribute("data-ndv-theme", "gallery")
@@ -694,16 +688,13 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     expect(container.querySelector(".diagram-controls [role=combobox]")).toBeNull()
 
     const user = userEvent.setup()
-    const control = screen.getByRole("combobox", { name: "Theme" })
-    await user.click(control)
-    await user.click(screen.getByRole("option", { name: "Soft reading" }))
+    await user.click(screen.getByRole("radio", { name: "Soft reading" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(4))
     expect(mermaidMock.configuration).toMatchObject({ handDrawn: true })
     expect(container.querySelector(".diagram-card > pre > code")).toHaveTextContent(source)
     expect(renderDiagram.mock.calls[2]?.[1]).toBe(source)
 
-    await user.click(control)
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(6))
     expect(mermaidMock.configuration).toMatchObject({ handDrawn: false, theme: "dark" })
   })
@@ -724,12 +715,12 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
       </ThemeProvider>,
     )
     expect(await screen.findByText("Original")).toBeVisible()
-    const control = screen.getByRole("combobox", { name: "Theme" })
     const user = userEvent.setup()
-    await user.click(control)
-    await user.keyboard("{End}{Enter}")
+    await user.click(screen.getByRole("radio", { name: "Modern minimal" }))
+    await user.keyboard("{ArrowDown}")
+    const control = screen.getByRole("radio", { name: "Architectural drafting" })
     await screen.findByText("Refreshing diagram…")
-    expect(control).toHaveTextContent("Midnight")
+    expect(control).toBeChecked()
     expect(control).toBeEnabled()
     await waitFor(() => expect(control).toHaveFocus())
     await act(async () =>

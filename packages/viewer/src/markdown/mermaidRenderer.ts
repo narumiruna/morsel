@@ -72,6 +72,10 @@ const emphasisLabels = `
   }
 `
 
+export function defaultsToHandDrawn(theme?: DiagramTheme) {
+  return theme === "reading"
+}
+
 export function renderMermaid(
   source: string,
   appearance: Appearance,
@@ -91,7 +95,7 @@ export function renderMermaid(
         maxTextSize: maxMermaidBytes,
         theme: appearance === "dark" ? "dark" : "default",
         imageLabels: false,
-        handDrawn: diagramTheme === "reading",
+        handDrawn: defaultsToHandDrawn(diagramTheme),
       }
       mermaid.initialize(config)
       const plainStyle = (await usesPlainSourceStyle(source))

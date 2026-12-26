@@ -26,7 +26,9 @@ Reader preferences are public and need no account. Settings checks the current a
 - **System**, **Light**, **Sepia**, **Sage**, **Dark** and **Midnight** remain available. Only **System** follows changes to the device's light or dark appearance.
 - Mermaid diagrams use **Hand-drawn** in **Soft reading** and **Classic** in all other themes unless the author specifies a style. Morsel ignores the former Mermaid style preference.
 
-Changes apply immediately and are saved automatically in local storage for the same browser profile and origin. Morsel keeps your saved theme. Changing it does not change Markdown or sync across devices. If storage is unavailable, changes apply only while the viewer remains open.
+In **Appearance**, click or tap a theme, or focus the theme list and use the arrow keys. Each selection immediately updates the site and a sample Markdown note with a Mermaid flowchart. The sample appears beside the list, or below it on narrow screens. It does not open a share or use a view.
+
+Morsel saves your selection in local storage for the same browser profile and origin. Changing the theme does not change your Markdown or sync across devices. If storage is unavailable, changes apply only while the viewer remains open.
 
 The theme selector appears only on Settings, not in the header or diagram toolbars. Diagram action buttons retain their square layout. Use browser Back to return to a document; its successful read remains cached for the page lifetime. Reloading a share starts a new read and can consume another view.
 

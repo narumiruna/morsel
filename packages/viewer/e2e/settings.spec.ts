@@ -46,10 +46,9 @@ async function openSettings(page: Page) {
 }
 
 async function selectTheme(page: Page, value: string) {
-  const preference = page.getByRole("combobox", { name: "Theme", exact: true })
-  await preference.click()
-  await page.getByRole("option", { name: value, exact: true }).click()
-  await expect(preference).toHaveText(value)
+  const preference = page.getByRole("radio", { name: value, exact: true })
+  await preference.check()
+  await expect(preference).toBeChecked()
 }
 
 test("guest navigation distinguishes keyboard focus from the current page after Back", async ({
@@ -119,18 +118,17 @@ test("loads and reloads guest preferences with only an account identity request"
 
   await page.goto("/settings")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible()
+  const themes = page.getByRole("group", { name: "Theme" })
+  await expect(themes).toBeVisible()
   await expect(page.getByRole("heading", { name: "Mermaid styles" })).toHaveCount(0)
   const header = page.getByRole("banner")
   await expect(header.getByRole("link", { name: "Settings", exact: true })).toBeVisible()
   await expect(header.getByRole("combobox")).toHaveCount(0)
   await expect(header.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
 
-  const theme = page.getByRole("combobox", { name: "Theme", exact: true })
-  await expect(page.getByRole("combobox")).toHaveCount(1)
-  await expect(theme).toHaveText("Modern minimal")
-  await theme.click()
-  await expect(page.getByRole("option")).toHaveText([
+  await expect(page.getByRole("combobox")).toHaveCount(0)
+  await expect(themes.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
+  await expect(themes.locator("label")).toHaveText([
     "Modern minimal",
     "Architectural drafting",
     "Modern gallery",
@@ -142,7 +140,12 @@ test("loads and reloads guest preferences with only an account identity request"
     "Dark",
     "Midnight",
   ])
-  await page.keyboard.press("Escape")
+  const preview = page.getByRole("region", { name: "Theme preview" })
+  await expect(preview.locator(".node > rect")).toHaveCount(3)
+  const listBox = await themes.boundingBox()
+  const previewBox = await preview.boundingBox()
+  if (!listBox || !previewBox) throw new Error("Theme controls or preview missing")
+  expect(listBox.x + listBox.width).toBeLessThanOrEqual(previewBox.x)
   await testInfo.attach("settings-desktop", {
     body: await page.screenshot({ animations: "disabled" }),
     contentType: "image/png",
@@ -161,15 +164,34 @@ test("loads and reloads guest preferences with only an account identity request"
   await page.reload()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  await expect(theme).toHaveText("Sepia")
+  await expect(themes.getByRole("radio", { name: "Sepia" })).toBeChecked()
   await selectTheme(page, "System")
   await page.emulateMedia({ colorScheme: "dark" })
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
+  await expect(preview).toContainText("System (Dark)")
   await page.reload()
   await expect(page).toHaveURL(/\/settings$/)
-  await expect(theme).toHaveText("System")
+  await expect(themes.getByRole("radio", { name: "System" })).toBeChecked()
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
+})
+
+test("updates the preview and saves each keyboard selection without a confirmation step", async ({
+  page,
+}) => {
+  await page.goto("/settings")
+  const preview = page.getByRole("region", { name: "Theme preview" })
+  await selectTheme(page, "Soft reading")
+  await expect(preview).toContainText("Hand-drawn")
+  await expect(preview.locator(".node:has(path)")).toHaveCount(3)
+  await page.keyboard.press("ArrowUp")
+  const gallery = page.getByRole("radio", { name: "Modern gallery" })
+  await expect(gallery).toBeChecked()
+  await expect(gallery).toBeFocused()
+  await expect(preview).toContainText("Modern gallery")
+  await expect(preview).toContainText("Classic")
+  expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("gallery")
+  await expect(preview.locator(".node > rect")).toHaveCount(3)
 })
 
 for (const [label, mode, paper, accent, font] of [
@@ -178,7 +200,9 @@ for (const [label, mode, paper, accent, font] of [
   ["Modern gallery", "gallery", "rgb(252, 250, 245)", "rgb(148, 61, 32)", /Georgia/],
   ["Soft reading", "reading", "rgb(246, 249, 244)", "rgb(39, 100, 72)", /^Arial/],
 ] as const) {
-  test(`${label} themes Settings, portals and the reader on a dark device`, async ({ page }) => {
+  test(`${label} themes Settings, the example and the reader on a dark device`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 320, height: 800 })
     await page.emulateMedia({ colorScheme: "dark" })
     await mockShare(
@@ -187,27 +211,37 @@ for (const [label, mode, paper, accent, font] of [
       "# Reader\n\n[Link](/)\n\n> Note\n\n`Code`\n\n| Table |\n| --- |\n| Cell |",
     )
     await page.goto("/settings")
-    const theme = page.getByRole("combobox", { name: "Theme", exact: true })
+    const theme = page.getByRole("radio", { name: label, exact: true })
     const root = page.locator(".morsel-theme")
-    await expect(theme).toHaveText("Modern minimal")
+    await expect(page.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
     await expect(root).toHaveAttribute("data-appearance", "light")
     if (mode === "minimal") await selectTheme(page, "System")
     await selectTheme(page, label)
     await page.reload()
-    await expect(theme).toHaveText(label)
+    await expect(theme).toBeChecked()
     await expect(root).toHaveAttribute("data-theme-mode", mode)
     await expect(page.locator("html")).toHaveCSS("color-scheme", "light")
     await expect(root).toHaveCSS("background-color", paper)
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-family", font)
 
-    await theme.press("Enter")
-    const menu = page.getByRole("listbox")
-    await expect(menu).toHaveCSS("background-color", paper)
-    await expect(menu.getByRole("option", { name: label, exact: true })).toBeFocused()
-    await page.keyboard.press("Escape")
+    await page.getByRole("link", { name: "Security", exact: true }).focus()
+    await page.keyboard.press("Tab")
     await expect(theme).toBeFocused()
-    await expect(theme).toHaveCSS("outline-color", accent)
-    await expect(theme).toHaveCSS("outline-style", "solid")
+    const option = page.locator("label").filter({ has: theme })
+    await expect(option).toHaveCSS("outline-color", accent)
+    await expect(option).toHaveCSS("outline-style", "solid")
+    const preview = page.getByRole("region", { name: "Theme preview" })
+    await expect(preview.getByRole("heading")).toHaveCSS("font-family", font)
+    await expect(preview.getByRole("link")).toHaveCSS("color", accent)
+    const svg = preview.locator(".preview-diagram svg")
+    await expect(svg).toBeVisible()
+    expect(
+      await svg.evaluate((node) => {
+        const figure = node.closest("figure")?.getBoundingClientRect()
+        const chart = node.getBoundingClientRect()
+        return figure && chart.left >= figure.left && chart.right <= figure.right
+      }),
+    ).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 
     await page.goto(`/s/${token}`)
@@ -244,7 +278,7 @@ test("keeps preferences usable on Settings when the identity check is offline", 
   await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveText("Sage")
+  await expect(page.getByRole("radio", { name: "Sage" })).toBeChecked()
   await expect(page).toHaveURL(/\/settings$/)
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
@@ -276,10 +310,10 @@ test("persists the theme and its Mermaid default across documents, routes, and r
   await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
 
   await openSettings(page)
-  const theme = page.getByRole("combobox", { name: "Theme", exact: true })
-  await expect(theme).toHaveText("Soft reading")
+  const theme = page.getByRole("radio", { name: "Soft reading" })
+  await expect(theme).toBeChecked()
   await page.reload()
-  await expect(theme).toHaveText("Soft reading")
+  await expect(theme).toBeChecked()
   await selectTheme(page, "System")
   expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("system")
   expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
@@ -290,51 +324,54 @@ test("persists the theme and its Mermaid default across documents, routes, and r
   await expect(diagram.locator(".node > rect")).toHaveCount(2)
 })
 
-test("keeps Settings and the theme menu within a mobile viewport", async ({ page }, testInfo) => {
-  const width = 375
-  await page.setViewportSize({ width, height: 800 })
-  await mockShare(page)
-  await page.goto(`/s/${token}`)
-  await expect(page.getByRole("heading", { name: "Settings fixture" })).toBeVisible()
-  const settings = page.getByRole("banner").getByRole("link", { name: "Settings", exact: true })
-  await expect(settings).toBeVisible()
-  await settings.focus()
-  await settings.press("Enter")
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
+test.describe("mobile Appearance", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 800 } })
 
-  const theme = page.getByRole("combobox", { name: "Theme", exact: true })
-  await expect(theme).toBeVisible()
-  const trigger = await theme.boundingBox()
-  if (!trigger) throw new Error("Theme trigger missing")
-  expect(trigger.x).toBeGreaterThanOrEqual(0)
-  expect(trigger.x + trigger.width).toBeLessThanOrEqual(width)
-  await theme.click()
-  const menu = page.getByRole("listbox")
-  await expect(menu).toBeVisible()
-  const menuBox = await menu.boundingBox()
-  if (!menuBox) throw new Error("Theme menu missing")
-  expect(menuBox.x).toBeGreaterThanOrEqual(0)
-  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width)
-  await page.getByRole("option", { name: "Sage", exact: true }).click()
-  await expect(theme).toHaveText("Sage")
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    ),
-  ).toBe(true)
-  await testInfo.attach("settings-mobile", {
-    body: await page.screenshot({ animations: "disabled" }),
-    contentType: "image/png",
+  test("places the preview below two columns of tap targets", async ({ page }, testInfo) => {
+    await mockShare(page)
+    await page.goto(`/s/${token}`)
+    await expect(page.getByRole("heading", { name: "Settings fixture" })).toBeVisible()
+    const settings = page.getByRole("banner").getByRole("link", { name: "Settings", exact: true })
+    await expect(settings).toBeVisible()
+    await settings.focus()
+    await settings.press("Enter")
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
+
+    const themes = page.getByRole("group", { name: "Theme" })
+    const theme = themes.getByRole("radio", { name: "Sage" })
+    await theme.tap()
+    await expect(theme).toBeChecked()
+    const preview = page.getByRole("region", { name: "Theme preview" })
+    await expect(preview).toContainText("Sage")
+    await expect(preview.locator(".node > rect")).toHaveCount(3)
+    const [first, second] = await themes
+      .locator("label")
+      .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect()))
+    expect(first.top).toBe(second.top)
+    expect(first.right).toBeLessThanOrEqual(second.left)
+    const listBox = await themes.boundingBox()
+    const previewBox = await preview.boundingBox()
+    if (!listBox || !previewBox) throw new Error("Theme controls or preview missing")
+    expect(listBox.y + listBox.height).toBeLessThanOrEqual(previewBox.y)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true)
+    await testInfo.attach("settings-mobile", {
+      body: await page.screenshot({ animations: "disabled", fullPage: true }),
+      contentType: "image/png",
+    })
+
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
+    await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sage")
+    await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
+    await expect(settings).toBeVisible()
+    await page.goForward()
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
+    await expect(theme).toBeChecked()
   })
-
-  await page.goBack()
-  await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sage")
-  await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
-  await expect(settings).toBeVisible()
-  await page.goForward()
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  await expect(theme).toHaveText("Sage")
 })
 
 for (const width of [1280, 375]) {
