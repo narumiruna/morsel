@@ -1,5 +1,17 @@
 # @narumitw/morsel
 
+## 0.8.0
+
+### Minor Changes
+
+- Default to Modern minimal and add Architectural drafting, Modern gallery, and Soft reading across Morsel, including diagram frames and Mermaid flowcharts. Keep saved preferences. Use one header for Markdown and Gists, and give HTML shares the full viewport with a movable tools button and an adjacent panel.
+
+### Patch Changes
+
+- Fix blank Vega-Lite charts that use `"width": "container"` so they fit the viewer as it resizes.
+
+- Make the current page easier to spot, give Copy link less emphasis than Search shares, and improve contrast for sign-in links, Markdown links, HTML tools and share badges across themes.
+
 ## 0.7.0
 
 ### Minor Changes
