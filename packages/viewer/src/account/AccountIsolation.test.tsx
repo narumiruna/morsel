@@ -461,7 +461,7 @@ describe("account response isolation", () => {
     },
   )
 
-  it("does not copy a new HTML link after a silent cookie switch", async () => {
+  async function createHTMLLink() {
     const user = userEvent.setup()
     const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
     intercept = (path, init, id) =>
@@ -477,6 +477,30 @@ describe("account response isolation", () => {
     await user.upload(input, file)
     fireEvent.submit(input.closest("form") as HTMLFormElement)
     const copy = await screen.findByRole("button", { name: "Copy HTML link" })
+    return { user, clipboard, copy }
+  }
+
+  it("ignores a delayed HTML copy check without resetting the next account's form", async () => {
+    const { user, clipboard, copy } = await createHTMLLink()
+    const pending = deferred<Response>()
+    let captured = false
+    intercept = (path) => {
+      if (path !== "account" || captured) return
+      captured = true
+      return pending.promise
+    }
+    await user.click(copy)
+    expect(captured).toBe(true)
+    await switchAccount()
+    await user.click(screen.getByText("Upload HTML"))
+    await user.type(screen.getByLabelText("Expires in seconds (optional)"), "600")
+    await act(async () => pending.resolve(json(identity(A), A)))
+    expect(screen.getByLabelText("Expires in seconds (optional)")).toHaveValue(600)
+    expect(clipboard).not.toHaveBeenCalled()
+  })
+
+  it("does not copy a new HTML link after a silent cookie switch", async () => {
+    const { user, clipboard, copy } = await createHTMLLink()
     await user.click(copy)
     await waitFor(() => expect(clipboard).toHaveBeenCalledWith(savedLink))
     accountID = B

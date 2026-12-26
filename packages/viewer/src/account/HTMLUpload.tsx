@@ -1,5 +1,5 @@
 import { Button, Flex, Text } from "@radix-ui/themes"
-import { type FormEvent, useRef, useState } from "react"
+import { type FormEvent, useEffect, useRef, useState } from "react"
 import { useAccountSession } from "./AccountSession"
 import { AccountError, accountRequest, checkAccount } from "./accountApi"
 import type { ShareMutation } from "./ShareManagement"
@@ -15,23 +15,31 @@ export function HTMLUpload({
 }) {
   const { expectedAccount, expire } = useAccountSession()
   const fileInput = useRef<HTMLInputElement>(null)
+  const copyRequest = useRef<AbortController | null>(null)
   const [url, setURL] = useState("")
   const [feedback, setFeedback] = useState("")
   const [error, setError] = useState("")
 
+  useEffect(() => () => copyRequest.current?.abort(), [])
+
   function resetFeedback() {
+    copyRequest.current?.abort()
     setError("")
     setURL("")
     setFeedback("")
   }
 
   async function copyLink(button: HTMLButtonElement) {
+    copyRequest.current?.abort()
+    const controller = new AbortController()
+    copyRequest.current = controller
+    const { signal } = controller
     try {
-      await accountRequest("account", { expectedAccount })
-      if (!button.isConnected) return
+      await accountRequest("account", { expectedAccount, signal })
+      if (signal.aborted || !button.isConnected) return
       checkAccount(expectedAccount)
     } catch (failure) {
-      if (!button.isConnected || !expectedAccount.isCurrent()) return
+      if (signal.aborted || !button.isConnected || !expectedAccount.isCurrent()) return
       if (failure instanceof AccountError && failure.status === 401) expire()
       else setFeedback("Could not verify your account. Try again.")
       return
@@ -43,7 +51,7 @@ export function HTMLUpload({
     } catch {
       message = "Select the share URL and copy it manually."
     }
-    if (button.isConnected && expectedAccount.isCurrent()) setFeedback(message)
+    if (!signal.aborted && button.isConnected && expectedAccount.isCurrent()) setFeedback(message)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
