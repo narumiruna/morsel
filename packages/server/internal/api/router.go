@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/narumiruna/morsel/packages/server/internal/share"
 	"github.com/narumiruna/morsel/packages/server/internal/telemetry"
 )
 
@@ -21,14 +22,15 @@ type BearerAuthenticator interface {
 }
 
 type RouterConfig struct {
-	Authenticator  BearerAuthenticator
-	Account        http.Handler
-	Viewer         http.Handler
-	MCP            http.Handler
-	OAuth          http.Handler
-	MaxRequestBody int64
-	RequestTimeout time.Duration
-	Logger         *slog.Logger
+	Authenticator          BearerAuthenticator
+	Account                http.Handler
+	AuthorizeShareCreation func(http.ResponseWriter, *http.Request) (uuid.UUID, share.ConfirmSession)
+	Viewer                 http.Handler
+	MCP                    http.Handler
+	OAuth                  http.Handler
+	MaxRequestBody         int64
+	RequestTimeout         time.Duration
+	Logger                 *slog.Logger
 }
 
 func NewRouter(handler StrictServerInterface, cfg RouterConfig) http.Handler {
@@ -78,6 +80,17 @@ func NewRouter(handler StrictServerInterface, cfg RouterConfig) http.Handler {
 			router.Handle(path, cfg.Account)
 		}
 	}
+	if cfg.AuthorizeShareCreation != nil {
+		create := validateCreateFields(http.HandlerFunc(strict.CreateShare))
+		router.Post("/v1/account/shares", func(w http.ResponseWriter, r *http.Request) {
+			id, confirm := cfg.AuthorizeShareCreation(w, r)
+			if confirm == nil {
+				return
+			}
+			ctx := context.WithValue(r.Context(), principalKey{}, trustedPrincipal{accountID: id, confirmSession: confirm})
+			create.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 	HandlerWithOptions(strict, ChiServerOptions{BaseRouter: router, ErrorHandlerFunc: writeRequestError})
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		apiPath := r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") ||
@@ -97,11 +110,18 @@ func NewRouter(handler StrictServerInterface, cfg RouterConfig) http.Handler {
 }
 
 func rejectUnknownCreateFields(next http.Handler) http.Handler {
+	validate := validateCreateFields(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/shares" || r.Body == nil {
 			next.ServeHTTP(w, r)
 			return
 		}
+		validate.ServeHTTP(w, r)
+	})
+}
+
+func validateCreateFields(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			var maxBytesError *http.MaxBytesError
@@ -116,6 +136,7 @@ func rejectUnknownCreateFields(next http.Handler) http.Handler {
 		decoder.DisallowUnknownFields()
 		var parsed struct {
 			Content             *string         `json:"content"`
+			Format              json.RawMessage `json:"format"`
 			ExpiresIn           *int64          `json:"expires_in"`
 			MaxViews            *int64          `json:"max_views"`
 			Preview             json.RawMessage `json:"preview"`
@@ -131,6 +152,10 @@ func rejectUnknownCreateFields(next http.Handler) http.Handler {
 		}
 		if parsed.Content == nil {
 			writePublicError(w, http.StatusBadRequest, ErrorCodeInvalidRequest, "content is required")
+			return
+		}
+		if bytes.Equal(bytes.TrimSpace(parsed.Format), []byte("null")) {
+			writePublicError(w, http.StatusBadRequest, ErrorCodeInvalidRequest, "format must be markdown or html")
 			return
 		}
 		if len(parsed.TelegramInstantView) > 0 {
@@ -223,7 +248,8 @@ func authenticateBearer(authenticator BearerAuthenticator) func(http.Handler) ht
 type principalKey struct{}
 
 type trustedPrincipal struct {
-	accountID uuid.UUID
+	accountID      uuid.UUID
+	confirmSession share.ConfirmSession
 }
 
 func authorizedAccount(ctx context.Context) uuid.UUID {

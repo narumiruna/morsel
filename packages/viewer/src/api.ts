@@ -1,4 +1,5 @@
 export interface Share {
+  format?: "markdown" | "html"
   content: string
   created_at: string
   expires_at?: string | null
@@ -90,6 +91,7 @@ export function getShare(token: string): Promise<Share> {
       }
       const body = (await response.json()) as Partial<Share>
       if (
+        (body.format !== undefined && body.format !== "markdown" && body.format !== "html") ||
         typeof body.content !== "string" ||
         typeof body.created_at !== "string" ||
         typeof body.view_count !== "number"

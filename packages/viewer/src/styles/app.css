@@ -208,6 +208,23 @@ summary {
   box-shadow: var(--shadow-5);
 }
 
+.html-preview {
+  display: block;
+  width: 100%;
+  height: max(24rem, 75dvh);
+  border: 0;
+  background: white;
+  color-scheme: light;
+}
+
+.html-warning {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: var(--font-size-2);
+  background: var(--amber-a3);
+  color: var(--amber-12);
+}
+
 .document-header {
   padding: clamp(1rem, 2vw, 1.25rem) clamp(1rem, 4vw, 2.5rem);
 }

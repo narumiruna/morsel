@@ -347,6 +347,8 @@ func TestMCPPublishedIntegerBounds(t *testing.T) {
 func TestMCPToolValidation(t *testing.T) {
 	for _, arguments := range []string{
 		`{}`, `null`, `[]`, `{"content":null}`, `{"content":1}`, `{"content":"ok","account_id":"forged"}`, `{"content":"ok","owner":"forged"}`,
+		`{"content":"ok","format":"other"}`, `{"content":"ok","format":null}`, `{"content":"","format":"html"}`,
+		`{"content":"ok","format":"html","preview":{"title":"Title","description":"Description"},"telegram_instant_view":true}`,
 		`{"content":"ok","expires_in":0}`, `{"content":"ok","expires_in":315360001}`, `{"content":"ok","max_views":0}`,
 		`{"content":"ok","max_views":1.5}`, `{"content":"ok","max_views":9223372036854775808}`, `{"content":"ok","max_views":"2"}`,
 		`{"content":"ok","max_views":1e1000000000}`, `{"content":"ok","owner":1e1000000000}`, `{"content":"ok","expires_in":1e-1000000000}`,
@@ -394,6 +396,21 @@ func TestMCPToolValidation(t *testing.T) {
 	}
 	if repository.created[2].Preview.Title != "Title" || repository.created[2].Preview.Image != "https://example.com/image" || !repository.created[2].TelegramInstantView {
 		t.Fatalf("preview normalization changed: %+v", repository.created[2])
+	}
+}
+
+func TestMCPHTMLShare(t *testing.T) {
+	const body = "<button>test</button>"
+	repository := &repositoryStub{consumeResult: share.Share{Format: share.FormatHTML, Content: body, ViewCount: 1}}
+	handler := mcpTestHandler(t, repository, RouterConfig{Authenticator: authenticatorStub{}})
+	result := mcpTestCall(t, handler, "create_share", `{"format":"html","content":"<button>test</button>"}`)
+	if result.IsError || len(repository.created) != 1 || repository.created[0].Format != share.FormatHTML || repository.created[0].Content != body {
+		t.Fatal("MCP did not create HTML")
+	}
+	result = mcpTestCall(t, handler, "get_share", `{"token":"`+repository.created[0].LinkToken+`"}`)
+	var got Share
+	if result.IsError || json.Unmarshal(result.Structured, &got) != nil || got.Format == nil || *got.Format != Html || got.Content != body {
+		t.Fatal("MCP did not return the stored HTML format and content")
 	}
 }
 

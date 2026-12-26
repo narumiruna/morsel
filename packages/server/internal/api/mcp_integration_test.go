@@ -451,7 +451,8 @@ func mcpDBOpenWithStorage(t *testing.T, factory func(storage.Location, storage.C
 	}
 	const maxRequestBytes = 8192
 	f.server = httptest.NewServer(NewRouter(service, RouterConfig{
-		Authenticator: authenticator, Account: authenticator, Viewer: preview,
+		AuthorizeShareCreation: authenticator.AuthorizeShareCreation,
+		Authenticator:          authenticator, Account: authenticator, Viewer: preview,
 		MCP: NewMCPHandler(service, authenticator, maxRequestBytes), Logger: logger,
 		MaxRequestBody: maxRequestBytes, RequestTimeout: 10 * time.Second,
 	}))

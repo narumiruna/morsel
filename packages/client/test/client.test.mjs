@@ -51,6 +51,23 @@ test("createShare sends Markdown and options using server-side Bearer auth", asy
   ])
 })
 
+test("HTML shares keep their explicit format and source", async () => {
+  const body = { format: "html", content: "<button>Go</button>" }
+  const client = new MorselClient({
+    baseUrl: origin,
+    apiKey: "secret",
+    fetch: async (_, init) => {
+      if (init.method === "POST") {
+        assert.deepEqual(JSON.parse(init.body), body)
+        return json({ format: "html", share_url: `${origin}/#/s/${token}` }, 201)
+      }
+      return json(body, 200)
+    },
+  })
+  assert.equal((await client.createShare(body)).format, "html")
+  assert.deepEqual(await client.consumeShare(token), body)
+})
+
 test("consumeShare does not send credentials, cache, or retry", async () => {
   const calls = []
   const client = new MorselClient({

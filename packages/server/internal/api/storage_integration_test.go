@@ -19,6 +19,7 @@ type testBucket struct {
 	mu         sync.Mutex
 	objects    map[string][]byte
 	beforeRead func()
+	afterWrite func()
 	failWrite  bool
 }
 
@@ -32,6 +33,9 @@ func (b *testBucket) Put(_ context.Context, key string, data []byte) error {
 		b.objects = make(map[string][]byte)
 	}
 	b.objects[key] = bytes.Clone(data)
+	if b.afterWrite != nil {
+		b.afterWrite()
+	}
 	return nil
 }
 
@@ -86,7 +90,7 @@ func TestStorageSwitchPreservesSharesAndOwners(t *testing.T) {
 	mcpDBStatus(t, r, 201)
 	mcpDBUnmarshal(t, r.body, &s3)
 	mcpDBStatus(t, f.do(t, "", "POST", storagePath, r2Input, owner), 200)
-	r2 := f.create(t, a.keys[1], map[string]any{"content": "second bucket", "max_views": 1})
+	r2 := f.create(t, a.keys[1], map[string]any{"format": "html", "content": "<title>Second bucket</title>", "max_views": 1})
 	foreign := f.create(t, b.keys[0], map[string]any{"content": "other account"})
 	mcpDBStatus(t, f.do(t, "", "POST", storagePath, `{"provider":"postgres"}`, owner), 200)
 	after := f.create(t, a.keys[0], map[string]any{"content": "back to local"})
@@ -134,10 +138,38 @@ func TestStorageSwitchPreservesSharesAndOwners(t *testing.T) {
 		t.Fatal("incorrect owner detail")
 	}
 	mcpDBViews(t, f, s3.Id, 1)
-	for _, item := range []CreateShareResponse{local, r2, foreign, after} {
+	var html Share
+	htmlRead := f.do(t, "", "GET", "/v1/shares/"+mcpDBToken(t, r2), "", nil)
+	mcpDBStatus(t, htmlRead, 200)
+	mcpDBUnmarshal(t, htmlRead.body, &html)
+	if html.Format == nil || *html.Format != Html || html.Content != "<title>Second bucket</title>" {
+		t.Fatal("external HTML did not round-trip")
+	}
+	for _, item := range []CreateShareResponse{local, foreign, after} {
 		mcpDBStatus(t, f.do(t, "", "GET", "/v1/shares/"+mcpDBToken(t, item), "", nil), 200)
 	}
 	mcpDBStatus(t, f.do(t, "", "GET", "/v1/shares/"+mcpDBToken(t, r2), "", nil), 410)
+}
+
+func TestBrowserUploadRechecksSessionAfterCloudWrite(t *testing.T) {
+	bucket := &testBucket{}
+	f := mcpDBOpenWithStorage(t, func(storage.Location, storage.Credentials) (storage.Client, error) {
+		return bucket, nil
+	})
+	owner := storageSession(t, f, f.accounts[0].id)
+	mcpDBStatus(t, f.do(t, "", "POST", storagePath, s3Input, owner), 200)
+	bucket.afterWrite = func() {
+		if _, err := f.pool.Exec(t.Context(), "DELETE FROM auth_sessions"); err != nil {
+			t.Error(err)
+		}
+	}
+	response := f.do(t, "", "POST", "/v1/account/shares", `{"format":"html","content":"<h1>Report</h1>"}`, owner)
+	mcpDBStatus(t, response, 401)
+	bucket.mu.Lock()
+	defer bucket.mu.Unlock()
+	if len(bucket.objects) != 0 || testdb.Count(t, f.pool, "SELECT count(*) FROM shares") != 0 {
+		t.Fatal("expired session retained a share or object")
+	}
 }
 
 func TestObjectStorageConcurrentFinalViewRESTAndMCP(t *testing.T) {

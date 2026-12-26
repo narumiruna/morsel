@@ -325,7 +325,7 @@ test("required real-backend account and API key lifecycle", async ({
 
   await test.step("real legacy schema fixture upgrades to the enrolled sole owner", async () => {
     // No other context exists and no ceremony is pending during this test-only
-    // schema 14 -> 10 -> 14 transition. Wait until all management reads finish.
+    // schema 15 -> 10 -> 15 transition. Wait until all management reads finish.
     await page.waitForLoadState("networkidle")
     legacyID = await command(helper, ["seed-legacy-share", accountA])
     expect((await account(page)).account_id).toBe(accountA)
@@ -538,6 +538,60 @@ test("required real-backend account and API key lifecycle", async ({
       await publicPage.close()
     }
     recoveryKey = await createKey(page, "Recovery review")
+  })
+
+  await test.step("upload interactive HTML, inspect source, and use one public view", async () => {
+    await openSection(page, "Shares")
+    await page.getByText("Upload HTML", { exact: true }).click()
+    const input = page.getByLabel("Choose or drop an HTML file")
+    await input.setInputFiles({
+      name: "empty.html",
+      mimeType: "text/html",
+      buffer: Buffer.alloc(0),
+    })
+    await page.getByRole("button", { name: "Create HTML share" }).click()
+    await expect(page.getByText("Choose a non-empty .html or .htm file.")).toBeVisible()
+    const source =
+      "<!doctype html><title>HTML upload</title><button onclick=\"this.textContent='Clicked'\">Run</button>" +
+      " ".repeat(66000)
+    await input.evaluate((element, html) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File([html], "demo.html", { type: "text/html" }))
+      element.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+      )
+    }, source)
+    await page.getByLabel("Maximum views (optional)").fill("1")
+    await page.getByLabel("Expires in seconds (optional)").fill("600")
+    const created = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/v1/account/shares") && response.request().method() === "POST",
+    )
+    await page.getByRole("button", { name: "Create HTML share" }).click()
+    const response = await created
+    expect(response.status()).toBe(201)
+    const result = await response.json()
+    expect(result.format).toBe("html")
+    expect(result.max_views).toBe(1)
+    expect(result.expires_at).toBeTruthy()
+    await expect(page.getByLabel("Share URL", { exact: true })).toHaveValue(result.share_url)
+    await page.getByRole("link", { name: "Preview share HTML upload" }).click()
+    const dialog = page.getByRole("dialog", { name: "Share details: HTML upload" })
+    await expect(dialog.locator("pre code")).toContainText("<title>HTML upload</title>")
+    await expect(dialog.locator("iframe")).toHaveCount(0)
+    await page.getByRole("button", { name: "Close share details", exact: true }).click()
+    const reader = await browser.newPage()
+    try {
+      await reader.goto(result.share_url)
+      const button = reader.frameLocator(".html-preview").frameLocator("iframe").getByRole("button")
+      await button.click()
+      await expect(button).toHaveText("Clicked")
+      const detail = await page.request.get(`/v1/account/shares/${result.id}`)
+      expect((await detail.json()).view_count).toBe(1)
+    } finally {
+      await reader.close()
+    }
+    await page.getByText("Upload HTML", { exact: true }).click()
   })
 
   await test.step("historical shares, non-consuming inspection, and UI revocation", async () => {

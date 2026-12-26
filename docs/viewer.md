@@ -1,6 +1,12 @@
 # Viewer features
 
-Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts. It offers system-aware light and dark modes plus Sepia, Sage, and Midnight reader themes. Authored HTML is disabled. Markdown is sanitized before trusted math and syntax-highlighting renderers run; see the [security model](design.md#security-model).
+Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts. It offers system-aware light and dark modes plus Sepia, Sage, and Midnight reader themes. Authored HTML is disabled in Markdown and Gists. Markdown is sanitized before trusted math and syntax-highlighting renderers run; see the [security model](design.md#security-model).
+
+## Interactive HTML
+
+For [HTML shares](usage.md#share-interactive-html), the public reader runs inline scripts inside a sandboxed frame. The page cannot read Morsel's cookies, account data or parent document. External scripts, stylesheets, images and API calls are blocked. Use inline CSS and scripts and embed assets as data URLs. Forms cannot submit, open popups or navigate the top page.
+
+**Raw** shows source without running it. Switching back to **Rendered** restarts the sandbox without using another view. Opening a downloaded HTML file locally bypasses the sandbox. Only do this for files you trust. The owner's Shares dialog always shows source.
 
 ## Settings
 

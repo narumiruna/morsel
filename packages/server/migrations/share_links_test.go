@@ -53,6 +53,10 @@ func TestStoredLinksMigrationPreservesLegacyCapabilities(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Public authorization still uses the original hash, never a replacement token.
+	testdb.Account(t, pool)
+	if err := migrations.Run(ctx, pool, migrations.Up, 0); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := share.NewPostgresRepository(pool).Consume(ctx, hash); err != nil {
 		t.Fatal(err)
 	}

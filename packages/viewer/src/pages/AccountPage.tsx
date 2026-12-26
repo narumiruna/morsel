@@ -220,7 +220,6 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
     }, label)
   }
 
-  const mutate: AccountMutation = (action) => mutateAction(action, "Revoking share…")
   const mutateApp: AccountMutation = (action) => mutateAction(action, "Revoking app access…")
 
   const logout = () => {
@@ -391,7 +390,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
               <ShareManagement
                 busy={busy}
                 canVerify={supported}
-                mutate={mutate}
+                mutate={mutateAction}
                 onSessionExpired={expireShareSession}
                 controls={shareListState}
                 onControlsChange={setShareListState}

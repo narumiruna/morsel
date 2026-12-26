@@ -16,9 +16,11 @@ function ShareDocument({ share }: { share: Share }) {
   return (
     <DocumentPage
       content={share.content}
-      filename="morsel.md"
+      format={share.format}
+      filename={share.format === "html" ? "morsel.html" : "morsel.md"}
       badges={
         <>
+          {share.format === "html" && <Badge color="orange">Interactive HTML</Badge>}
           <Badge color="gray">View {share.view_count}</Badge>
           {share.views_remaining != null && (
             <Badge color="orange">{share.views_remaining} remaining</Badge>

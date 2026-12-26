@@ -37,6 +37,7 @@ type AdminMetadata struct {
 
 type AdminDetail struct {
 	AdminMetadata
+	Format  string `json:"format"`
 	Content string `json:"content"`
 	object  objectRef
 }
@@ -288,9 +289,9 @@ func (r *AdminRepository) Detail(ctx context.Context, id uuid.UUID) (AdminDetail
 	}
 	var detail AdminDetail
 	obj := &detail.object
-	err := scanAdmin(r.tx.QueryRow(ctx, `SELECT `+adminColumnsSQL+`, COALESCE(content, ''), `+objectColumns+`
+	err := scanAdmin(r.tx.QueryRow(ctx, `SELECT `+adminColumnsSQL+`, format, COALESCE(content, ''), `+objectColumns+`
 		FROM shares WHERE id = $1 AND account_id = $2`, id, r.accountID),
-		&detail.AdminMetadata, &detail.Content, &obj.owner, &obj.location, &obj.id, &obj.size, &obj.digest)
+		&detail.AdminMetadata, &detail.Format, &detail.Content, &obj.owner, &obj.location, &obj.id, &obj.size, &obj.digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AdminDetail{}, ErrNotFound
 	}

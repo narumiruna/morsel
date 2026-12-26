@@ -30,8 +30,12 @@ async function copyText(value: string): Promise<void> {
   }
 }
 
-function downloadMarkdown(content: string, filename: string): void {
-  const href = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }))
+function downloadDocument(content: string, filename: string, format: "html" | "markdown"): void {
+  const href = URL.createObjectURL(
+    new Blob([content], {
+      type: format === "html" ? "application/octet-stream" : "text/markdown;charset=utf-8",
+    }),
+  )
   const link = document.createElement("a")
   link.href = href
   link.download = filename
@@ -39,19 +43,51 @@ function downloadMarkdown(content: string, filename: string): void {
   URL.revokeObjectURL(href)
 }
 
+// srcdoc inherits its embedding document's CSP. A static wrapper keeps
+// inline scripts out of the Morsel app and its URL out of the sandbox.
+function HTMLPreview({ content }: { content: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <p role="alert">Preview unavailable. Select Raw to inspect the HTML.</p>
+  return (
+    <>
+      <p className="html-warning">
+        This page runs code from the author. Do not enter sensitive information. Downloaded HTML
+        runs outside this sandbox.
+      </p>
+      <iframe
+        className="html-preview"
+        title="Isolated HTML preview"
+        src="/html-frame.html"
+        referrerPolicy="no-referrer"
+        onLoad={({ currentTarget }) => {
+          const frame = currentTarget.contentDocument?.querySelector("iframe")
+          if (frame?.getAttribute("sandbox") !== "allow-scripts") {
+            setFailed(true)
+            return
+          }
+          frame.srcdoc = content
+        }}
+      />
+    </>
+  )
+}
+
 export function DocumentPage({
   content,
+  format = "markdown",
   filename,
   badges,
   navigation,
   sourceUrl,
 }: {
   content: string
+  format?: "html" | "markdown"
   filename: string
   badges?: ReactNode
   navigation?: ReactNode
   sourceUrl?: string
 }) {
+  const language = format === "html" ? "HTML" : "Markdown"
   const [raw, setRaw] = useState(false)
   const [feedback, setFeedback] = useState("")
 
@@ -80,7 +116,7 @@ export function DocumentPage({
           </div>
           <Flex gap="2" wrap="wrap" className="document-actions">
             <ActionButton
-              label={raw ? "Show rendered document" : "Show raw Markdown"}
+              label={raw ? "Show rendered document" : `Show raw ${language}`}
               variant="soft"
               onClick={() => setRaw((value) => !value)}
             >
@@ -88,17 +124,17 @@ export function DocumentPage({
               {raw ? "Rendered" : "Raw"}
             </ActionButton>
             <ActionButton
-              label="Copy Markdown"
+              label={`Copy ${language}`}
               variant="soft"
-              onClick={() => void perform("Markdown copied", () => copyText(content))}
+              onClick={() => void perform(`${language} copied`, () => copyText(content))}
             >
               <ClipboardCopyIcon />
             </ActionButton>
             <ActionButton
-              label="Download Markdown"
+              label={`Download ${language}`}
               variant="soft"
               onClick={() =>
-                void perform("Download started", () => downloadMarkdown(content, filename))
+                void perform("Download started", () => downloadDocument(content, filename, format))
               }
             >
               <DownloadIcon />
@@ -134,6 +170,8 @@ export function DocumentPage({
         <pre className="raw-markdown">
           <code>{content}</code>
         </pre>
+      ) : format === "html" ? (
+        <HTMLPreview content={content} />
       ) : (
         <MarkdownDocument content={content} />
       )}

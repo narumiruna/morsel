@@ -10,9 +10,30 @@ import (
 	"github.com/yuin/goldmark/extension"
 	goldmarkhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
+	xhtml "golang.org/x/net/html"
 )
 
 var labelMarkdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
+
+func (p CreateParams) label(title *string) string {
+	if p.Format != FormatHTML || title != nil {
+		return NormalizeLabel(p.Content, title)
+	}
+	tokens := xhtml.NewTokenizer(strings.NewReader(p.Content))
+	for {
+		switch tokens.Next() {
+		case xhtml.ErrorToken:
+			return "HTML document"
+		case xhtml.StartTagToken:
+			name, _ := tokens.TagName()
+			if string(name) == "title" && tokens.Next() == xhtml.TextToken {
+				if text := strings.Join(strings.Fields(string(tokens.Text())), " "); text != "" {
+					return boundLabel(text)
+				}
+			}
+		}
+	}
+}
 
 // NormalizeLabel preserves explicit plain-text titles. Source labels use the
 // first meaningful rendered line. It never changes source or preview metadata.
