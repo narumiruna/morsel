@@ -24,7 +24,9 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
     expect(screen.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible()
     expect(screen.getByRole("heading", { name: "Mermaid styles", level: 2 })).toBeVisible()
-    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("System")
+    const theme = screen.getByRole("combobox", { name: "Theme" })
+    expect(theme).toHaveTextContent("Modern minimal")
+    expect(theme).toHaveAccessibleDescription(/System follows your device/)
     expect(screen.getByRole("combobox", { name: "Mermaid style" })).toHaveTextContent(
       "Source style",
     )
@@ -37,6 +39,10 @@ describe("SettingsPage", () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole("combobox", { name: "Theme" }))
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Modern minimal",
+      "Architectural drafting",
+      "Modern gallery",
+      "Soft reading",
       "System",
       "Light",
       "Sepia",
@@ -44,9 +50,9 @@ describe("SettingsPage", () => {
       "Dark",
       "Midnight",
     ])
-    await user.click(screen.getByRole("option", { name: "Sepia" }))
-    expect(localStorage.getItem("morsel-theme")).toBe("sepia")
-    expect(container.querySelector('[data-theme-mode="sepia"]')).toBeInTheDocument()
+    await user.click(screen.getByRole("option", { name: "Architectural drafting" }))
+    expect(localStorage.getItem("morsel-theme")).toBe("drafting")
+    expect(container.querySelector('[data-theme-mode="drafting"]')).toBeInTheDocument()
   })
 
   it.each([
@@ -98,7 +104,7 @@ describe("SettingsPage", () => {
     localStorage.setItem("morsel-theme", "invalid")
     localStorage.setItem("morsel-mermaid-look", "invalid")
     renderSettings()
-    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("System")
+    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("Modern minimal")
     expect(screen.getByRole("combobox", { name: "Mermaid style" })).toHaveTextContent(
       "Source style",
     )
@@ -112,8 +118,10 @@ describe("SettingsPage", () => {
     }
     const { container } = renderSettings()
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    const theme = screen.getByRole("combobox", { name: "Theme" })
+    expect(theme).toHaveTextContent("Modern minimal")
+    await user.click(theme)
+    await user.click(screen.getByRole("option", { name: "Soft reading" }))
     await user.click(screen.getByRole("combobox", { name: "Mermaid style" }))
     await user.click(screen.getByRole("option", { name: "Hand-drawn" }))
     expect(screen.getByRole("combobox", { name: "Mermaid style" })).toHaveTextContent("Hand-drawn")
@@ -123,7 +131,7 @@ describe("SettingsPage", () => {
       "Source style",
     )
     await waitFor(() =>
-      expect(container.querySelector('[data-theme-mode="dark"]')).toBeInTheDocument(),
+      expect(container.querySelector('[data-theme-mode="reading"]')).toBeInTheDocument(),
     )
   })
 })

@@ -1,9 +1,13 @@
 import { Badge } from "@radix-ui/themes"
 import { useEffect, useState } from "react"
 import { type GistDocument, GistRequestError, getGist } from "../api"
+import { AppShell } from "../components/AppHeader"
 import { GistFilePicker } from "../components/GistFilePicker"
 import { DocumentPage } from "./DocumentPage"
 import { ErrorPage, LoadingPage, type StatusKind } from "./StatusPage"
+
+// Keep the selection for the lifetime of this cached GitHub response, including trips to Settings.
+const selections = new WeakMap<GistDocument[], number>()
 
 function statusForError(error: unknown): StatusKind {
   if (!(error instanceof GistRequestError)) return "gist-unavailable"
@@ -21,7 +25,7 @@ export function GistPage({ id }: { id: string }) {
     void getGist(id).then(
       (documents) => {
         if (active) {
-          setSelectedIndex(0)
+          setSelectedIndex(selections.get(documents) ?? 0)
           setState({ documents })
         }
       },
@@ -34,9 +38,9 @@ export function GistPage({ id }: { id: string }) {
     }
   }, [id])
 
-  if (state.documents) {
-    const document = state.documents[selectedIndex] ?? state.documents[0]
-    if (!document) return <ErrorPage kind="gist-not-found" />
+  const { documents } = state
+  const document = documents?.[selectedIndex] ?? documents?.[0]
+  if (documents && document) {
     return (
       <DocumentPage
         content={document.content}
@@ -45,14 +49,26 @@ export function GistPage({ id }: { id: string }) {
         badges={<Badge color="gray">GitHub Gist</Badge>}
         navigation={
           <GistFilePicker
-            documents={state.documents}
+            documents={documents}
             selectedIndex={selectedIndex}
-            onSelect={setSelectedIndex}
+            onSelect={(index) => {
+              selections.set(documents, index)
+              setSelectedIndex(index)
+            }}
           />
         }
       />
     )
   }
-  if (state.error) return <ErrorPage kind={statusForError(state.error)} />
-  return <LoadingPage subject="Gist" />
+  return (
+    <AppShell>
+      {state.error ? (
+        <ErrorPage kind={statusForError(state.error)} />
+      ) : state.documents ? (
+        <ErrorPage kind="gist-not-found" />
+      ) : (
+        <LoadingPage subject="Gist" />
+      )}
+    </AppShell>
+  )
 }

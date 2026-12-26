@@ -25,6 +25,12 @@ from npm. Develop and release the package in the separate
 The viewer and authentication Playwright configurations detect WSL and pass
 `--ozone-platform=wayland` without changing headless mode.
 
+The viewer browser suite uses local fixtures and mocked share and GitHub responses by default. Leave `MORSEL_E2E_LIVE` unset. To check reader layout, themes, diagram exports and HTML isolation without a backend, run:
+
+```sh
+npm run test:browser --workspace @narumitw/morsel-viewer -- viewer.spec.ts settings.spec.ts task-ui.spec.ts mermaid.spec.ts vega-lite.spec.ts html-share.spec.ts
+```
+
 If port 4173 is occupied, run browser tests with `MORSEL_E2E_PREVIEW_PORT=4181 npm run test:browser` (choose an unused port).
 
 Production has no separate viewer deployment or build-time API hostname. The root Docker build runs Vite, copies `packages/viewer/dist` into the image, and lets the Go service serve both the viewer and API. See [viewer features](viewer.md) for diagram and chart controls and limits.

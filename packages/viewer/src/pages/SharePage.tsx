@@ -1,6 +1,7 @@
 import { Badge } from "@radix-ui/themes"
 import { useEffect, useState } from "react"
 import { getShare, type Share, ShareRequestError } from "../api"
+import { AppShell } from "../components/AppHeader"
 import { DocumentPage } from "./DocumentPage"
 import { ErrorPage, LoadingPage, type StatusKind } from "./StatusPage"
 
@@ -53,6 +54,9 @@ export function SharePage({ token }: { token: string }) {
   }, [token])
 
   if (state.share) return <ShareDocument share={state.share} />
-  if (state.error) return <ErrorPage kind={statusForError(state.error)} />
-  return <LoadingPage />
+  return (
+    <AppShell>
+      {state.error ? <ErrorPage kind={statusForError(state.error)} /> : <LoadingPage />}
+    </AppShell>
+  )
 }

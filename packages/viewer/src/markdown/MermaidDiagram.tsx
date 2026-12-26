@@ -1,7 +1,13 @@
 import { ExclamationTriangleIcon, ReloadIcon } from "@radix-ui/react-icons"
 import { Button, Callout } from "@radix-ui/themes"
 import { useEffect, useState } from "react"
-import { type Appearance, useAppearance } from "../theme"
+import {
+  type Appearance,
+  diagramThemeFor,
+  type FixedThemeMode,
+  useAppearance,
+  useDiagramTheme,
+} from "../theme"
 import { DiagramViewer } from "./DiagramViewer"
 import { useMermaidLook } from "./mermaidLook"
 import { maxMermaidBytes, renderMermaid } from "./mermaidRenderer"
@@ -44,9 +50,11 @@ function DiagramError({
 
 export function MermaidDiagram({ source, index }: { source: string; index: number }) {
   const appearance = useAppearance()
+  const theme = useDiagramTheme()
   const { look } = useMermaidLook()
   const [result, setResult] = useState<{
     appearance: Appearance
+    theme: FixedThemeMode
     source: string
     svg: string
   }>()
@@ -65,10 +73,10 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     let active = true
     setRendering(true)
     setError("")
-    void renderMermaid(source, appearance, look).then(
+    void renderMermaid(source, appearance, look, diagramThemeFor(theme)).then(
       (svg) => {
         if (!active) return
-        setResult({ appearance, source, svg })
+        setResult({ appearance, theme, source, svg })
         setRendering(false)
       },
       () => {
@@ -80,7 +88,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     return () => {
       active = false
     }
-  }, [appearance, eligible, look, retry, source, withinLimits])
+  }, [appearance, eligible, look, retry, source, theme, withinLimits])
 
   if (index >= maxMermaidDiagrams) {
     return (
@@ -119,6 +127,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     <DiagramViewer
       kind="mermaid"
       appearance={visibleResult.appearance}
+      theme={visibleResult.theme}
       refreshing={rendering}
       renderError={error}
       retryRender={() => {

@@ -58,6 +58,9 @@ async function setPreference(page: Page, name: "Theme" | "Mermaid style", value:
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/v1/account", (route) =>
+    route.fulfill({ json: { authenticated: false, setup_required: false } }),
+  )
   await mockShare(page)
 })
 
@@ -126,11 +129,115 @@ test("fits, navigates, rerenders by theme, exports PNG, and stays local", async 
   expect(externalRequests).toEqual([])
 })
 
+for (const [theme, fill, radius] of [
+  ["minimal", "rgb(40, 52, 66)", "12px"],
+  ["drafting", "rgb(226, 240, 253)", "0px"],
+  ["gallery", "rgb(153, 69, 39)", "1px"],
+  ["reading", "rgb(217, 237, 224)", "30px"],
+] as const) {
+  test(`themes only flowcharts and preserves explicit colors in ${theme}`, async ({ page }) => {
+    const source = `graph LR
+  A --> B --> C --> D --> E
+  class B,C,D,E ndv-emphasis
+  style E fill:#ffffff
+  classDef custom fill:#00ddff,color:#bb0011,stroke:#008877
+  class C custom
+  style D fill:#004411,stroke:#008877,color:#dd8800
+  linkStyle 0 stroke:#665500`
+    await mockShare(
+      page,
+      `\`\`\`mermaid\n${source}\n\`\`\`\n\n\`\`\`mermaid\nsequenceDiagram\nAlice->>Bob: Hello\n\`\`\``,
+    )
+    await page.addInitScript((mode) => localStorage.setItem("morsel-theme", mode), theme)
+    await page.goto(`#/s/${token}`)
+    const cards = page.locator(".diagram-card")
+    await expect(cards).toHaveCount(2)
+    for (const card of await cards.all()) {
+      await expect(card).toHaveAttribute("data-ndv-theme", theme)
+    }
+    const flow = cards.first().locator(".mermaid-flowchart")
+    const id = await flow.getAttribute("id")
+    expect(await flow.locator("style").textContent()).toContain(`#${id} {`)
+    await expect(flow.locator('.node[data-id="A"] rect')).toHaveCSS("rx", radius)
+    await expect(flow.locator('.node[data-id="B"] rect')).toHaveCSS("fill", fill)
+    await expect(flow.locator('.node[data-id="C"] rect')).toHaveCSS("fill", "rgb(0, 221, 255)")
+    await expect(flow.locator('.node[data-id="C"] text')).toHaveCSS("fill", "rgb(187, 0, 17)")
+    await expect(flow.locator('.node[data-id="D"] rect')).toHaveCSS("fill", "rgb(0, 68, 17)")
+    await expect(flow.locator('.node[data-id="D"] rect')).toHaveCSS("stroke", "rgb(0, 136, 119)")
+    await expect(flow.locator('.node[data-id="E"] rect')).toHaveCSS("fill", "rgb(255, 255, 255)")
+    const label = await flow
+      .locator('.node[data-id="A"] text')
+      .evaluate((node) => getComputedStyle(node).fill)
+    await expect(flow.locator('.node[data-id="E"] text')).toHaveCSS("fill", label)
+    await expect(flow.locator(".edgePaths path").first()).toHaveCSS("stroke", "rgb(102, 85, 0)")
+    const sequence = cards.last().locator(".mermaid-sequence")
+    await expect(sequence).toContainText("Hello")
+    expect(await sequence.textContent()).not.toContain("ndv-emphasis")
+    await cards.first().getByRole("button", { name: "Show source" }).click()
+    expect(await cards.first().locator("pre > code").textContent()).toBe(source)
+  })
+}
+
+test("exports self-contained SVG and matching PNG paper for diagrams and charts", async ({
+  page,
+}) => {
+  await mockShare(
+    page,
+    [
+      "```mermaid\nflowchart LR\nA-->B-->C\nclass B,C ndv-emphasis\nstyle C fill:#ffffff\n```",
+      '```vega-lite\n{"data":{"values":[{"x":1}]},"mark":"point","width":100,"height":100}\n```',
+    ].join("\n\n"),
+  )
+  await page.addInitScript(() => localStorage.setItem("morsel-theme", "gallery"))
+  await page.goto(`#/s/${token}`)
+  const card = page.locator(".diagram-card").filter({ has: page.locator(".mermaid-diagram") })
+  const id = await card.locator(".mermaid-flowchart").getAttribute("id")
+  const svgDownload = page.waitForEvent("download")
+  await card.getByRole("button", { name: "Download SVG" }).click()
+  const svgFile = await svgDownload
+  const svg = await readFile(await svgFile.path(), "utf8")
+  expect(svg).toContain(`id="${id}"`)
+  expect(svg).toContain(`#${id} {`)
+  expect(svg).toContain("#994527")
+  expect(svg).toContain("Georgia")
+  const exported = await page.evaluate((markup) => {
+    const frame = document.createElement("iframe")
+    document.body.append(frame)
+    const doc = frame.contentDocument as Document
+    doc.body.innerHTML = markup
+    const color = (id: string) =>
+      getComputedStyle(doc.querySelector(`.node[data-id="${id}"] text`) as Element).fill
+    const labels = [color("A"), color("B"), color("C")]
+    frame.remove()
+    return labels
+  }, svg)
+  expect(exported[2]).toEqual(exported[0])
+  expect(exported[1]).not.toEqual(exported[0])
+  expect(svg).not.toMatch(/<script|foreignObject|onload=/i)
+
+  for (const viewer of [card, page.locator(".vega-lite-card")]) {
+    const pngDownload = page.waitForEvent("download")
+    await viewer.getByRole("button", { name: "Download PNG" }).click()
+    const pngFile = await pngDownload
+    const png = await readFile(await pngFile.path())
+    const corner = await page.evaluate(async (base64) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${base64}`
+      await image.decode()
+      const context = document.createElement("canvas").getContext("2d")
+      if (!context) throw new Error("Canvas unavailable")
+      context.drawImage(image, 0, 0)
+      return Array.from(context.getImageData(0, 0, 1, 1).data)
+    }, png.toString("base64"))
+    expect(corner).toEqual([252, 250, 245, 255])
+  }
+})
+
 test("remembers style changes and overrides source settings without changing source", async ({
   page,
 }) => {
   const sources = [
-    "---\nconfig:\n  flowchart:\n    look: handDrawn\n---\nflowchart LR\nA-->B",
+    "---\nconfig:\n  flowchart:\n    look: handDrawn\n---\nflowchart LR\nA-->B\nclass B ndv-emphasis",
     '%%{init: {"handDrawn":false,"look":"classic","flowchart":{"look":"classic"}}}%%\nflowchart LR\nC-->D',
   ] as const
   const diagrams = sources.map((source) => `\`\`\`mermaid\n${source}\n\`\`\``).join("\n\n")
@@ -141,6 +248,8 @@ test("remembers style changes and overrides source settings without changing sou
   const second = cards.nth(1)
   await expect(cards).toHaveCount(2)
   await expect(first.locator(".node:has(path)")).toHaveCount(2)
+  await expect(first.locator(".ndv-emphasis text")).toHaveCSS("fill", "rgb(35, 45, 56)")
+  await expect(first.locator(".ndv-emphasis text")).toHaveCSS("font-weight", "700")
   await expect(second.locator(".node > rect")).toHaveCount(2)
 
   await setPreference(page, "Mermaid style", "Classic")

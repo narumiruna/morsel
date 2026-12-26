@@ -4,7 +4,18 @@ import axe from "axe-core"
 const token = "A".repeat(43)
 const created = "2026-10-22T09:41:00Z"
 const longTitle = "長".repeat(80)
-const themes = ["light", "dark", "sepia", "sage", "midnight", "system"] as const
+const themes = [
+  "minimal",
+  "drafting",
+  "gallery",
+  "reading",
+  "light",
+  "dark",
+  "sepia",
+  "sage",
+  "midnight",
+  "system",
+] as const
 
 async function revokeShare(page: Page, label: string) {
   await page.getByRole("button", { name: `More actions for ${label}`, exact: true }).click()
@@ -388,6 +399,8 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`home-${width}-${theme}`, { path: homePath, contentType: "image/png" })
       await page.getByRole("banner").getByRole("link", { name: "Shares", exact: true }).click()
       await page.getByRole("banner").getByRole("link", { name: "Settings", exact: true }).click()
+      await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible()
+      await checkAxe(page)
       await page
         .getByRole("navigation", { name: "Settings sections" })
         .getByRole("link", { name: "API keys", exact: true })

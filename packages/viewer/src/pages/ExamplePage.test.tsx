@@ -1,5 +1,5 @@
 import * as Tooltip from "@radix-ui/react-tooltip"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import axe from "axe-core"
 import { describe, expect, it, vi } from "vitest"
@@ -11,6 +11,7 @@ vi.mock("mermaid", () => ({
   default: {
     registerPlugins: vi.fn(),
     initialize: vi.fn(),
+    detectType: () => "flowchart-v2",
     render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
   },
 }))
@@ -30,18 +31,21 @@ describe("ExamplePage", () => {
     )
     expect(screen.getByRole("heading", { name: "Example document" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Reading Markdown" })).toBeInTheDocument()
-    expect(screen.getByText("Bundled example · no share views used")).toBeInTheDocument()
+    const header = within(screen.getByRole("banner"))
+    expect(header.getByRole("link", { name: "Morsel home" })).toHaveAttribute("href", "/")
+    expect(header.getByText("Bundled example · no share views used")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Morsel" })).not.toBeInTheDocument()
     expect(screen.getByRole("table")).toBeInTheDocument()
     expect(container.querySelector("img, iframe, video, audio")).toBeNull()
     expect(screen.queryByRole("link", { name: "Open on GitHub" })).not.toBeInTheDocument()
     expect(await axe.run(container).then((result) => result.violations)).toEqual([])
 
-    await user.click(screen.getByRole("button", { name: "Show raw Markdown" }))
+    await user.click(header.getByRole("button", { name: "Show raw Markdown" }))
     expect(container.querySelector(".raw-markdown")?.textContent).toBe(example)
-    await user.click(screen.getByRole("button", { name: "Copy Markdown" }))
+    await user.click(header.getByRole("button", { name: "Copy Markdown" }))
     expect(copy).toHaveBeenCalledWith(example)
     expect(await screen.findByText("Markdown copied")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Show rendered document" }))
+    await user.click(header.getByRole("button", { name: "Show rendered document" }))
     expect(screen.getByRole("heading", { name: "Example document" })).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })

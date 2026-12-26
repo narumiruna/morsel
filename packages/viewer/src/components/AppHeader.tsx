@@ -1,5 +1,15 @@
 import { DropdownMenu } from "@radix-ui/themes"
+import type { ReactNode } from "react"
 import "../styles/shell.css"
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AppHeader />
+      <main className="app-shell">{children}</main>
+    </>
+  )
+}
 
 export function AppHeader({
   authenticated = false,
@@ -7,7 +17,9 @@ export function AppHeader({
   onLogout,
   displayName,
   activeSection,
+  children,
 }: {
+  children?: ReactNode
   activeSection?: "shares" | "settings"
   displayName?: string
   authenticated?: boolean
@@ -15,7 +27,10 @@ export function AppHeader({
   onLogout?: () => void
 }) {
   return (
-    <header className="app-header">
+    <header
+      className={children ? "app-header document-header" : "app-header"}
+      id={children ? "document-title" : undefined}
+    >
       <a className="app-brand" href="/" aria-label="Morsel home">
         Morsel
       </a>
@@ -27,8 +42,9 @@ export function AppHeader({
           Settings
         </a>
       </nav>
-      <div className="app-header-controls">
-        {authenticated && (
+      {children}
+      {authenticated && (
+        <div className="app-header-controls">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               <button type="button" className="account-menu-trigger" aria-label="Account">
@@ -46,8 +62,8 @@ export function AppHeader({
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Root>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   )
 }

@@ -128,6 +128,11 @@
   vertical-align: middle;
 }
 
+.account-shares .share-table thead th {
+  color: var(--gray-11);
+  font-weight: 500;
+}
+
 .account-shares .share-table th:first-child,
 .account-shares .share-table td:first-child {
   padding-left: 0;
@@ -136,11 +141,6 @@
 .account-shares .share-table th:last-child,
 .account-shares .share-table td:last-child {
   padding-right: 0;
-}
-
-.account-shares .share-table thead th {
-  color: var(--gray-11);
-  font-weight: 500;
 }
 
 .account-shares .share-sort-button {
@@ -219,7 +219,7 @@
 
 .account-shares :is(a, button, input, select, summary):focus-visible,
 .account-shares [tabindex="-1"]:focus {
-  outline: 2px solid var(--accent-12);
+  outline: 2px solid var(--theme-focus);
   outline-offset: 3px;
 }
 
@@ -254,7 +254,7 @@
 }
 
 .share-admin-detail [tabindex="-1"]:focus {
-  outline: 2px solid var(--accent-12);
+  outline: 2px solid var(--theme-focus);
   outline-offset: 3px;
 }
 
@@ -308,7 +308,7 @@
 }
 
 .share-link-panel :is(button, textarea):focus-visible {
-  outline: 2px solid var(--accent-12);
+  outline: 2px solid var(--theme-focus);
   outline-offset: 3px;
 }
 
@@ -364,7 +364,8 @@
     margin-top: 0.5rem;
     padding: 0.75rem;
     border: 1px solid var(--gray-a6);
-    border-radius: var(--radius-2);
+    border-radius: var(--radius-4);
+    background: var(--color-panel-solid);
   }
 
   .account-shares .share-table tbody :is(th, td) {

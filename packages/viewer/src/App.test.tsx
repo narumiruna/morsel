@@ -17,6 +17,7 @@ vi.mock("mermaid", () => ({
   default: {
     registerPlugins: vi.fn(),
     initialize: vi.fn(),
+    detectType: () => "flowchart-v2",
     render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
   },
 }))
@@ -195,14 +196,25 @@ describe("App", () => {
     const user = userEvent.setup()
     const fileSelector = screen.getByRole("combobox", { name: "Markdown file" })
     expect(screen.getByRole("group", { name: "Gist files" })).toContainElement(fileSelector)
-    expect(container.querySelector(".document-header")).not.toContainElement(fileSelector)
+    expect(screen.getByRole("banner")).not.toContainElement(fileSelector)
     expect(screen.getByText("2 files")).toBeInTheDocument()
+    const copy = vi.spyOn(navigator.clipboard, "writeText")
+    let finishCopy!: () => void
+    copy.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishCopy = resolve
+      }),
+    )
+    await user.click(screen.getByRole("button", { name: "Copy Markdown" }))
+    expect(copy).toHaveBeenCalledWith("# Introduction")
     await user.click(fileSelector)
     await user.click(screen.getByRole("option", { name: "02-chart.md" }))
 
     expect(screen.getByRole("heading", { name: "Chart" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Introduction" })).not.toBeInTheDocument()
     expect(fileSelector).toHaveTextContent("02-chart.md")
+    await act(async () => finishCopy())
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
     expect(await axe.run(container).then((result) => result.violations)).toEqual([])
     await user.click(screen.getByRole("button", { name: "Show raw Markdown" }))
     expect(container.querySelector(".raw-markdown")).toHaveTextContent("# Chart")
@@ -227,8 +239,12 @@ describe("App", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => undefined)
     const { container } = renderApp(true)
-    expect(await screen.findByRole("heading", { name: "Morsel" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Hello" })).toBeInTheDocument()
+    const header = within(screen.getByRole("banner"))
+    expect(header.getByRole("link", { name: "Morsel home" })).toBeInTheDocument()
+    expect(header.getByText("View 1")).toBeInTheDocument()
+    expect(header.getByText("2 remaining")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Morsel" })).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledOnce()
 
     const user = userEvent.setup()
@@ -242,6 +258,29 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: "Download Markdown" }))
     expect(anchorClick).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it("names untitled documents and reports a clipboard failure without losing focus", async () => {
+    window.history.replaceState({}, "", `/s/${token}`)
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ content: "Untitled", created_at: "2026-01-01T00:00:00Z", view_count: 1 }),
+        ),
+    )
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"))
+    vi.mocked(document.execCommand).mockReturnValueOnce(false)
+    renderApp()
+    const reader = await screen.findByRole("main", { name: "morsel.md" })
+    expect(reader).toHaveTextContent("Untitled")
+    const copy = screen.getByRole("button", { name: "Copy Markdown" })
+    await user.click(copy)
+    expect(await screen.findByRole("status")).toHaveTextContent("Action failed")
+    expect(copy).toHaveFocus()
+    expect(document.querySelector("textarea")).toBeNull()
   })
 
   it("clears the previous document when the share token changes", async () => {
@@ -267,6 +306,8 @@ describe("App", () => {
     fireEvent(window, new HashChangeEvent("hashchange"))
 
     expect(screen.getByLabelText("Loading share")).toBeInTheDocument()
+    expect(screen.getByRole("banner")).toHaveTextContent("Morsel")
+    expect(screen.queryByRole("button", { name: "Copy Markdown" })).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "First document" })).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -285,6 +326,8 @@ describe("App", () => {
     )
     renderApp()
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument()
+    expect(screen.getByRole("banner")).toHaveTextContent("Morsel")
+    expect(screen.queryByRole("button", { name: "HTML tools" })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -634,7 +677,7 @@ describe("App", () => {
       throw new DOMException("denied", "SecurityError")
     })
     const { container } = renderApp()
-    expect(container.querySelector('[data-theme-mode="system"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-theme-mode="minimal"]')).toBeInTheDocument()
 
     const user = userEvent.setup()
     await user.click(screen.getByRole("link", { name: "Settings" }))
@@ -649,6 +692,7 @@ describe("App", () => {
   })
 
   it("follows live system theme changes without network activity", async () => {
+    localStorage.setItem("morsel-theme", "system")
     let listener: ((event: MediaQueryListEvent) => void) | undefined
     vi.stubGlobal("fetch", vi.fn())
     window.matchMedia = vi.fn().mockReturnValue({

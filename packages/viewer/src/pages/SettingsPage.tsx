@@ -28,10 +28,10 @@ export function SettingsPage({
         <Heading as="h2" size="4">
           Themes
         </Heading>
-        <Text as="p" size="2" color="gray">
-          Choose the appearance of Morsel. System follows your device's light or dark mode.
+        <Text as="p" size="2" color="gray" id="theme-description">
+          Modern minimal is the default. System follows your device's light or dark mode.
         </Text>
-        <ThemeControl />
+        <ThemeControl descriptionId="theme-description" />
       </Card>
       <Card className="settings-card">
         <Heading as="h2" size="4">

@@ -90,34 +90,37 @@ export function MarkdownDocument({
             ) : (
               <span>Image not loaded{alt ? `: ${alt}` : ""}</span>
             ),
-          code: ({ className, children, node: _node, ...props }) => {
-            const source = String(children).replace(/\n$/, "")
-            // Mermaid image nodes fetch resources before SVG sanitation.
-            // Keep their source inert when administrative inspection blocks images.
-            if (className === "language-mermaid" && loadImages) {
-              return <MermaidDiagram source={source} index={mermaidIndex++} />
-            }
-            if (className === "language-vega-lite") {
-              return <VegaLiteChart source={source} index={vegaLiteIndex++} />
+          pre: ({ children }) => {
+            if (isValidElement<{ className?: string; children?: string }>(children)) {
+              const { className, children: source } = children.props
+              // Image nodes may fetch resources before SVG sanitation. Keep Mermaid
+              // inert in management previews, and render diagrams outside the code frame.
+              if (className === "language-mermaid" && loadImages) {
+                return (
+                  <MermaidDiagram
+                    source={String(source).replace(/\n$/, "")}
+                    index={mermaidIndex++}
+                  />
+                )
+              }
+              if (className === "language-vega-lite") {
+                return (
+                  <VegaLiteChart
+                    source={String(source).replace(/\n$/, "")}
+                    index={vegaLiteIndex++}
+                  />
+                )
+              }
             }
             return (
-              <code className={className} {...props}>
-                {children}
-              </code>
-            )
-          },
-          pre: ({ children }) =>
-            isValidElement(children) &&
-            (children.type === MermaidDiagram || children.type === VegaLiteChart) ? (
-              children
-            ) : (
               <pre
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: Code blocks support horizontal keyboard scrolling.
                 tabIndex={0}
               >
                 {children}
               </pre>
-            ),
+            )
+          },
         }}
       >
         {content}

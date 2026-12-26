@@ -1,7 +1,7 @@
 import * as Tooltip from "@radix-ui/react-tooltip"
 import { type ReactNode, useRef } from "react"
 import { AccountSession } from "./account/AccountSession"
-import { AppHeader } from "./components/AppHeader"
+import { AppShell } from "./components/AppHeader"
 import { createInvitationIntake } from "./invitationIntake"
 import { useAppLocation } from "./navigation"
 import { AccountPage } from "./pages/AccountPage"
@@ -84,11 +84,10 @@ export function App() {
         >
           {page}
         </AccountSession>
+      ) : route.kind === "share" || route.kind === "gist" || route.kind === "example" ? (
+        page
       ) : (
-        <>
-          <AppHeader />
-          <main className="app-shell">{page}</main>
-        </>
+        <AppShell>{page}</AppShell>
       )}
     </Tooltip.Provider>
   )

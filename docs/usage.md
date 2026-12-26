@@ -96,7 +96,7 @@ For MCP, call `create_share` with the same JSON fields. For example:
 {"format":"html","content":"<!doctype html><title>Demo</title><button onclick=\"this.textContent='Done'\">Try it</button>"}
 ```
 
-The returned `share_url` opens the interactive page directly. The public reader uses one view. `get_share` and the REST read endpoint return the source and `format: "html"`; each successful read also costs one view. Missing `format` means `markdown`. Morsel never infers HTML from markup. HTML supports explicit Open Graph metadata, but not Telegram Instant View.
+The returned `share_url` opens the interactive page in a full-viewport sandbox. Select **HTML tools** (⋯) to show the source, copy or download it, or copy the reader URL. The public reader uses one view. Using the tools does not consume another view. `get_share` and the REST read endpoint return the source and `format: "html"`; each successful read also costs one view. Missing `format` means `markdown`. Morsel never infers HTML from markup. HTML supports explicit Open Graph metadata, but not Telegram Instant View.
 
 The [sandbox](viewer.md#interactive-html) blocks external scripts, network requests such as fetch, form submission, popups and top-level navigation. It does not make a page trustworthy. Do not enter sensitive information. A downloaded file opened outside Morsel does not have these protections.
 
@@ -339,6 +339,8 @@ The fragment remains in the browser and is not sent to the Morsel server or inte
 
 The static Morsel viewer requests the Gist directly from `api.github.com` and renders it with the same sanitized Markdown pipeline used for Morsel shares. Both public and secret Gists work when their ID is known; secret Gists are unlisted rather than private. No Morsel API key is required. Morsel does not proxy or store Gist content.
 
-If a Gist contains multiple Markdown files, the viewer lists them in lexical filename order and provides a file selector. Files identified by GitHub as Markdown or named with `.md`, `.markdown`, `.mdown`, or `.mkd` are eligible. Gists without a Markdown file and Gists containing an eligible file whose content GitHub truncates are not rendered.
+If a Gist contains multiple Markdown files, select one below the header in **Raw** or **Rendered** mode. The list uses lexical filename order. Copy and download use the selected file. **Copy URL** copies the Morsel reader URL, not the GitHub destination.
+
+Files identified by GitHub as Markdown or named with `.md`, `.markdown`, `.mdown`, or `.mkd` are eligible. Gists without a Markdown file and Gists containing an eligible file whose content GitHub truncates are not rendered.
 
 The browser sends no GitHub credentials, so GitHub's unauthenticated per-IP API rate limit applies separately to each reader.

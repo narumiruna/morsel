@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, type Page, test } from "@playwright/test"
 
 const token = `${"V".repeat(42)}A`
@@ -91,6 +92,31 @@ test("renders inline Vega-Lite data and blocks external resources", async ({ pag
   await expect(charts.nth(1).locator("svg")).toBeVisible()
   await expect(page.locator("pre code.language-vega-lite")).toHaveCount(0)
   expect(externalRequests).toEqual([])
+})
+
+test("themes the frame without recoloring chart data or rewriting the source", async ({ page }) => {
+  const source = JSON.stringify({
+    data: { values: [{ week: "W1", value: 42 }] },
+    mark: { type: "bar", color: "#a300c1" },
+    encoding: {
+      x: { field: "week", type: "nominal" },
+      y: { field: "value", type: "quantitative" },
+    },
+  })
+  await page.addInitScript(() => localStorage.setItem("morsel-theme", "reading"))
+  await mockShare(page, `\`\`\`vega-lite\n${source}\n\`\`\``)
+  await page.goto(`#/s/${token}`)
+  const card = page.locator(".vega-lite-card")
+  await expect(card).toHaveAttribute("data-ndv-theme", "reading")
+  await expect(card.locator(".mark-rect.role-mark path")).toHaveCSS("fill", "rgb(163, 0, 193)")
+  const download = page.waitForEvent("download")
+  await card.getByRole("button", { name: "Download SVG" }).click()
+  const svgFile = await download
+  const svg = await readFile(await svgFile.path(), "utf8")
+  expect(svg).toContain("#a300c1")
+  expect(svg).not.toContain("ndv-emphasis")
+  await card.getByRole("button", { name: "Show source" }).click()
+  expect(await card.locator("pre > code").textContent()).toBe(source)
 })
 
 test("keeps native Vega range input pointer and keyboard controls usable", async ({ page }) => {
