@@ -9,7 +9,11 @@ import { ThemeProvider } from "../theme"
 import { HomePage } from "./HomePage"
 
 vi.mock("mermaid", () => ({
-  default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }) },
+  default: {
+    registerPlugins: vi.fn(),
+    initialize: vi.fn(),
+    render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
+  },
 }))
 
 const token = "A".repeat(43)

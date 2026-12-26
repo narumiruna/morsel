@@ -57,7 +57,7 @@ graph LR
   await expect(page.getByRole("heading", { name: "Live acceptance" })).toBeVisible()
   await expect(page.getByRole("table")).toBeVisible()
   await expect(page.locator(".katex")).toBeVisible()
-  await expect(page.getByLabel("Mermaid diagram")).toBeVisible()
+  await expect(page.getByRole("img", { name: "Mermaid diagram", exact: true })).toBeVisible()
 
   const preview = {
     title: 'Telegram "preview"',

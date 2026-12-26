@@ -82,7 +82,7 @@ test("renders safely under the production CSP and uses one request", async ({ pa
   await expect(page.locator("pre code.hljs.language-go .hljs-keyword").first()).toContainText(
     "package",
   )
-  const diagram = page.getByLabel("Mermaid diagram")
+  const diagram = page.getByRole("img", { name: "Mermaid diagram", exact: true })
   await expect(diagram).toBeVisible()
   await expect(diagram.locator("svg text")).toContainText(["Browser", "API"])
   expect(requests).toBe(1)

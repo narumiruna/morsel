@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderMermaid, sanitizeMermaidSVG } from "./mermaidRenderer"
 
 const mermaidMock = vi.hoisted(() => ({
+  registerPlugins: vi.fn(),
   initialize: vi.fn(),
+  parse: vi.fn(),
   render: vi.fn(),
 }))
 
@@ -33,25 +35,29 @@ describe("Mermaid renderer", () => {
     await expect(second).resolves.toContain("second")
 
     expect(mermaidMock.initialize.mock.calls[0]?.[0]).toMatchObject({
-      htmlLabels: false,
+      imageLabels: false,
       securityLevel: "strict",
       theme: "default",
-      look: "classic",
-      secure: ["look"],
+      handDrawn: false,
+      secure: ["handDrawn"],
     })
     expect(mermaidMock.initialize.mock.calls[1]?.[0]).toMatchObject({
       theme: "dark",
-      look: "handDrawn",
-      secure: ["look"],
+      handDrawn: true,
+      secure: ["handDrawn"],
     })
   })
 
   it("preserves source settings when no reader preference is selected", async () => {
     const source = "---\nconfig:\n  look: handDrawn\n---\nflowchart LR\nA-->B"
     mermaidMock.render.mockResolvedValueOnce({ svg: "<svg><text>safe</text></svg>" })
+    mermaidMock.parse.mockResolvedValueOnce({
+      diagramType: "flowchart-v2",
+      config: { look: "handDrawn" },
+    })
     await renderMermaid(source, "light")
     expect(mermaidMock.render).toHaveBeenCalledWith(expect.any(String), source)
-    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("look")
+    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("handDrawn")
     expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("secure")
   })
 

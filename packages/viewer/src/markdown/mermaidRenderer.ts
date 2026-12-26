@@ -1,3 +1,4 @@
+import { handDrawnLoader } from "@mermaid-js/plugin-hand-drawn/loader"
 import DOMPurify from "dompurify"
 import mermaid from "mermaid"
 import type { Appearance } from "../theme"
@@ -6,6 +7,7 @@ import type { MermaidLook } from "./mermaidLook"
 export const maxMermaidBytes = 50 * 1024
 
 let nextDiagramID = 0
+let handDrawnRegistered = false
 let renderQueue: Promise<void> = Promise.resolve()
 
 function enqueue<T>(job: () => Promise<T>): Promise<T> {
@@ -48,12 +50,29 @@ export function sanitizeMermaidSVG(svg: string): string {
   return holder.innerHTML
 }
 
+// Mermaid 13 aliases only look: handDrawn. A later Classic or Neo directive must
+// still cancel an earlier hand-drawn setting in the same scope.
+async function usesPlainSourceStyle(source: string): Promise<boolean> {
+  if (!source.includes("look")) return false
+  const { config, diagramType } = await mermaid.parse(source)
+  if ("handDrawn" in config) return false
+
+  const section = diagramType.replace(/(-v2|-elk|Diagram)$/, "")
+  const scoped = config[section as keyof typeof config]
+  const look = scoped && typeof scoped === "object" && "look" in scoped ? scoped.look : config.look
+  return look === "classic" || look === "neo"
+}
+
 export function renderMermaid(
   source: string,
   appearance: Appearance,
   look?: MermaidLook,
 ): Promise<string> {
   return enqueue(async () => {
+    if (!handDrawnRegistered) {
+      await mermaid.registerPlugins([handDrawnLoader])
+      handDrawnRegistered = true
+    }
     const id = `morsel-mermaid-${++nextDiagramID}`
     try {
       mermaid.initialize({
@@ -62,14 +81,17 @@ export function renderMermaid(
         suppressErrorRendering: true,
         maxTextSize: maxMermaidBytes,
         theme: appearance === "dark" ? "dark" : "default",
-        htmlLabels: false,
+        imageLabels: false,
         ...(look && {
-          look,
+          handDrawn: look === "handDrawn",
           // Reader preferences override source directives without weakening the default security rules.
-          secure: ["look"],
+          secure: ["handDrawn"],
         }),
       })
-      const rendered = await mermaid.render(id, source)
+      const rendered =
+        !look && (await usesPlainSourceStyle(source))
+          ? await mermaid.render(id, source, { config: { secure: ["handDrawn"] } })
+          : await mermaid.render(id, source)
       return sanitizeMermaidSVG(rendered.svg)
     } finally {
       document.getElementById(id)?.remove()
