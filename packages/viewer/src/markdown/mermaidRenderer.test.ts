@@ -4,6 +4,7 @@ import { renderMermaid, sanitizeMermaidSVG } from "./mermaidRenderer"
 const mermaidMock = vi.hoisted(() => ({
   registerPlugins: vi.fn(),
   initialize: vi.fn(),
+  detectType: () => "sequence",
   parse: vi.fn(),
   render: vi.fn(),
 }))
@@ -16,7 +17,7 @@ beforeEach(() => {
 })
 
 describe("Mermaid renderer", () => {
-  it("serializes jobs and applies each requested theme and style", async () => {
+  it("serializes jobs and resets the theme defaults between diagrams", async () => {
     let finishFirst: ((value: { svg: string }) => void) | undefined
     mermaidMock.render
       .mockImplementationOnce(
@@ -27,8 +28,8 @@ describe("Mermaid renderer", () => {
       )
       .mockResolvedValueOnce({ svg: "<svg><text>second</text></svg>" })
 
-    const first = renderMermaid("graph TD; A-->B", "light", "classic")
-    const second = renderMermaid("graph TD; C-->D", "dark", "handDrawn")
+    const first = renderMermaid("sequenceDiagram\nA->>B: Hello", "light", "reading")
+    const second = renderMermaid("sequenceDiagram\nC->>D: Hi", "dark")
     await vi.waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(1))
     finishFirst?.({ svg: "<svg><text>first</text></svg>" })
     await expect(first).resolves.toContain("first")
@@ -38,27 +39,26 @@ describe("Mermaid renderer", () => {
       imageLabels: false,
       securityLevel: "strict",
       theme: "default",
-      handDrawn: false,
-      secure: ["handDrawn"],
+      handDrawn: true,
     })
+    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("secure")
     expect(mermaidMock.initialize.mock.calls[1]?.[0]).toMatchObject({
       theme: "dark",
-      handDrawn: true,
-      secure: ["handDrawn"],
+      handDrawn: false,
     })
   })
 
-  it("preserves source settings when no reader preference is selected", async () => {
-    const source = "---\nconfig:\n  look: handDrawn\n---\nflowchart LR\nA-->B"
+  it("honors legacy Classic in Soft reading outside flowcharts", async () => {
+    const source = "---\nconfig:\n  look: classic\n---\nsequenceDiagram\nAlice->>Bob: Hi"
     mermaidMock.render.mockResolvedValueOnce({ svg: "<svg><text>safe</text></svg>" })
     mermaidMock.parse.mockResolvedValueOnce({
-      diagramType: "flowchart-v2",
-      config: { look: "handDrawn" },
+      diagramType: "sequence",
+      config: { look: "classic" },
     })
-    await renderMermaid(source, "light")
-    expect(mermaidMock.render).toHaveBeenCalledWith(expect.any(String), source)
-    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("handDrawn")
-    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("secure")
+    await renderMermaid(source, "light", "reading")
+    expect(mermaidMock.render).toHaveBeenCalledWith(expect.any(String), source, {
+      config: { handDrawn: false, secure: ["handDrawn"] },
+    })
   })
 
   it("continues the queue after a rejected render", async () => {

@@ -45,8 +45,8 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
 }
 
-async function selectPreference(page: Page, name: "Theme" | "Mermaid style", value: string) {
-  const preference = page.getByRole("combobox", { name, exact: true })
+async function selectTheme(page: Page, value: string) {
+  const preference = page.getByRole("combobox", { name: "Theme", exact: true })
   await preference.click()
   await page.getByRole("option", { name: value, exact: true }).click()
   await expect(preference).toHaveText(value)
@@ -120,16 +120,15 @@ test("loads and reloads guest preferences with only an account identity request"
   await page.goto("/settings")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Mermaid styles", level: 2 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Mermaid styles" })).toHaveCount(0)
   const header = page.getByRole("banner")
   await expect(header.getByRole("link", { name: "Settings", exact: true })).toBeVisible()
   await expect(header.getByRole("combobox")).toHaveCount(0)
   await expect(header.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
 
   const theme = page.getByRole("combobox", { name: "Theme", exact: true })
-  const style = page.getByRole("combobox", { name: "Mermaid style", exact: true })
+  await expect(page.getByRole("combobox")).toHaveCount(1)
   await expect(theme).toHaveText("Modern minimal")
-  await expect(style).toHaveText("Source style")
   await theme.click()
   await expect(page.getByRole("option")).toHaveText([
     "Modern minimal",
@@ -144,17 +143,13 @@ test("loads and reloads guest preferences with only an account identity request"
     "Midnight",
   ])
   await page.keyboard.press("Escape")
-  await style.click()
-  await expect(page.getByRole("option")).toHaveText(["Source style", "Classic", "Hand-drawn"])
-  await page.keyboard.press("Escape")
   await testInfo.attach("settings-desktop", {
     body: await page.screenshot({ animations: "disabled" }),
     contentType: "image/png",
   })
 
   await expect.poll(() => apiRequests).toContain("/v1/account")
-  await selectPreference(page, "Theme", "Sepia")
-  await selectPreference(page, "Mermaid style", "Hand-drawn")
+  await selectTheme(page, "Sepia")
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sepia")
   const identity = page.waitForResponse("**/v1/account")
   releaseIdentity()
@@ -167,15 +162,12 @@ test("loads and reloads guest preferences with only an account identity request"
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
   await expect(theme).toHaveText("Sepia")
-  await expect(style).toHaveText("Hand-drawn")
-  await selectPreference(page, "Theme", "System")
-  await selectPreference(page, "Mermaid style", "Source style")
+  await selectTheme(page, "System")
   await page.emulateMedia({ colorScheme: "dark" })
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
   await page.reload()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(theme).toHaveText("System")
-  await expect(style).toHaveText("Source style")
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
@@ -199,8 +191,8 @@ for (const [label, mode, paper, accent, font] of [
     const root = page.locator(".morsel-theme")
     await expect(theme).toHaveText("Modern minimal")
     await expect(root).toHaveAttribute("data-appearance", "light")
-    if (mode === "minimal") await selectPreference(page, "Theme", "System")
-    await selectPreference(page, "Theme", label)
+    if (mode === "minimal") await selectTheme(page, "System")
+    await selectTheme(page, label)
     await page.reload()
     await expect(theme).toHaveText(label)
     await expect(root).toHaveAttribute("data-theme-mode", mode)
@@ -246,22 +238,20 @@ test("keeps preferences usable on Settings when the identity check is offline", 
   await page.goto("/settings")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
   await expect.poll(() => apiRequests).toContain("/v1/account")
-  await selectPreference(page, "Theme", "Sage")
-  await selectPreference(page, "Mermaid style", "Classic")
+  await selectTheme(page, "Sage")
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole("button", { name: "Sign in with passkey" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveText("Sage")
-  await expect(page.getByRole("combobox", { name: "Mermaid style", exact: true })).toHaveText(
-    "Classic",
-  )
   await expect(page).toHaveURL(/\/settings$/)
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
 
-test("persists global preferences across documents, routes, and reloads", async ({ page }) => {
+test("persists the theme and its Mermaid default across documents, routes, and reloads", async ({
+  page,
+}) => {
   await mockShare(page)
   await mockShare(page, otherToken)
   await page.goto(`/s/${token}`)
@@ -270,34 +260,27 @@ test("persists global preferences across documents, routes, and reloads", async 
   await expect(diagram).toBeVisible()
 
   await openSettings(page)
-  await selectPreference(page, "Theme", "Sepia")
-  await selectPreference(page, "Mermaid style", "Hand-drawn")
-  expect(
-    await page.evaluate(() => ({
-      theme: localStorage.getItem("morsel-theme"),
-      look: localStorage.getItem("morsel-mermaid-look"),
-    })),
-  ).toEqual({ theme: "sepia", look: "handDrawn" })
+  await selectTheme(page, "Soft reading")
+  expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("reading")
+  expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "sepia")
+  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
   await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
 
   await page.reload()
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "sepia")
+  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
   await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
   await page.goto(`/s/${otherToken}`)
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "sepia")
+  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
   await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
 
   await openSettings(page)
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveText("Sepia")
-  await expect(page.getByRole("combobox", { name: "Mermaid style" })).toHaveText("Hand-drawn")
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true })
+  await expect(theme).toHaveText("Soft reading")
   await page.reload()
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveText("Sepia")
-  await expect(page.getByRole("combobox", { name: "Mermaid style" })).toHaveText("Hand-drawn")
-  await selectPreference(page, "Theme", "System")
-  await selectPreference(page, "Mermaid style", "Source style")
+  await expect(theme).toHaveText("Soft reading")
+  await selectTheme(page, "System")
   expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("system")
   expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
   await page.goBack()
@@ -307,7 +290,7 @@ test("persists global preferences across documents, routes, and reloads", async 
   await expect(diagram.locator(".node > rect")).toHaveCount(2)
 })
 
-test("keeps Settings and preference menus within a mobile viewport", async ({ page }, testInfo) => {
+test("keeps Settings and the theme menu within a mobile viewport", async ({ page }, testInfo) => {
   const width = 375
   await page.setViewportSize({ width, height: 800 })
   await mockShare(page)
@@ -319,26 +302,21 @@ test("keeps Settings and preference menus within a mobile viewport", async ({ pa
   await settings.press("Enter")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
 
-  for (const [name, value] of [
-    ["Theme", "Sage"],
-    ["Mermaid style", "Hand-drawn"],
-  ] as const) {
-    const preference = page.getByRole("combobox", { name, exact: true })
-    await expect(preference).toBeVisible()
-    const trigger = await preference.boundingBox()
-    if (!trigger) throw new Error(`${name} trigger missing`)
-    expect(trigger.x).toBeGreaterThanOrEqual(0)
-    expect(trigger.x + trigger.width).toBeLessThanOrEqual(width)
-    await preference.click()
-    const menu = page.getByRole("listbox")
-    await expect(menu).toBeVisible()
-    const menuBox = await menu.boundingBox()
-    if (!menuBox) throw new Error(`${name} menu missing`)
-    expect(menuBox.x).toBeGreaterThanOrEqual(0)
-    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width)
-    await page.getByRole("option", { name: value, exact: true }).click()
-    await expect(preference).toHaveText(value)
-  }
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true })
+  await expect(theme).toBeVisible()
+  const trigger = await theme.boundingBox()
+  if (!trigger) throw new Error("Theme trigger missing")
+  expect(trigger.x).toBeGreaterThanOrEqual(0)
+  expect(trigger.x + trigger.width).toBeLessThanOrEqual(width)
+  await theme.click()
+  const menu = page.getByRole("listbox")
+  await expect(menu).toBeVisible()
+  const menuBox = await menu.boundingBox()
+  if (!menuBox) throw new Error("Theme menu missing")
+  expect(menuBox.x).toBeGreaterThanOrEqual(0)
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width)
+  await page.getByRole("option", { name: "Sage", exact: true }).click()
+  await expect(theme).toHaveText("Sage")
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -352,12 +330,11 @@ test("keeps Settings and preference menus within a mobile viewport", async ({ pa
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sage")
-  await expect(page.locator(".mermaid-diagram .node:has(path)")).toHaveCount(2)
+  await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
   await expect(settings).toBeVisible()
   await page.goForward()
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveText("Sage")
-  await expect(page.getByRole("combobox", { name: "Mermaid style" })).toHaveText("Hand-drawn")
+  await expect(theme).toHaveText("Sage")
 })
 
 for (const width of [1280, 375]) {
@@ -369,11 +346,10 @@ for (const width of [1280, 375]) {
     await page.goto(`/s/${token}`)
     await expect(page.locator(".diagram-card")).toHaveCount(2)
     await openSettings(page)
-    await selectPreference(page, "Theme", "Midnight")
-    await selectPreference(page, "Mermaid style", "Hand-drawn")
+    await selectTheme(page, "Midnight")
     await page.goBack()
     await expect(page.locator(".diagram-card")).toHaveCount(2)
-    await expect(page.locator(".mermaid-diagram .node:has(path)")).toHaveCount(2)
+    await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
     await expect(page.locator(".vega-lite-chart svg")).toBeVisible()
     await expect(page.getByRole("combobox")).toHaveCount(0)
     await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
@@ -448,12 +424,11 @@ for (const routeKind of ["path", "hash"] as const) {
     expect(reads).toBe(1)
 
     await openSettings(page)
-    await selectPreference(page, "Theme", "Dark")
-    await selectPreference(page, "Mermaid style", "Hand-drawn")
+    await selectTheme(page, "Dark")
     await page.goBack()
     await expect(page).toHaveURL(documentURL)
     await expect(page.getByRole("heading", { name: "Settings fixture" })).toBeVisible()
-    await expect(page.locator(".mermaid-diagram .node:has(path)")).toHaveCount(2)
+    await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
     await expect(page.getByText("View 1", { exact: true })).toBeVisible()
     await expect(page.getByText("0 remaining", { exact: true })).toBeVisible()
     await page.goForward()
