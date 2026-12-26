@@ -1,3 +1,7 @@
+:where(:root) {
+  color-scheme: light dark;
+}
+
 :root {
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -11,19 +15,16 @@
 
 html {
   min-width: 320px;
-  background: #fdfcfa;
 }
 
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .morsel-theme {
-  --theme-code-background: var(--gray-2);
-
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--color-background);
   color: var(--gray-12);
 }
@@ -36,20 +37,114 @@ summary {
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent-12);
+  outline: 3px solid var(--theme-focus, Highlight);
   outline-offset: 3px;
 }
 
-.theme-control {
-  position: fixed;
-  z-index: 10;
-  top: 1rem;
-  right: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--gray-11);
-  font-size: var(--font-size-2);
+/* Radix portals have separate theme roots. Primitive tooltips can land directly in body. */
+.radix-themes {
+  --theme-code-background: var(--gray-2);
+  --theme-focus: var(--accent-12);
+  --focus-8: var(--theme-focus);
+}
+
+body:has(.morsel-theme[data-theme-mode="minimal"]) :is(.radix-themes, .tooltip) {
+  --color-background: #fff;
+  --gray-12: #1b222d;
+  --gray-11: #596576;
+  --gray-a5: #dfe4eb;
+  --theme-code-background: #f6f8fb;
+  --accent-11: #2855d9;
+  --accent-9: #283442;
+  --radius-2: 8px;
+  --radius-4: 14px;
+  --heading-letter-spacing: -0.04em;
+}
+
+body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip) {
+  --color-background: #fcfdff;
+  --gray-12: #1c4367;
+  --gray-11: #45617c;
+  --gray-a5: #adc0cf;
+  --theme-code-background: #eaf3fb;
+  --accent-11: #075fba;
+  --accent-9: #105894;
+  --radius-2: 0px;
+  --heading-font-family: Consolas, "Liberation Mono", monospace;
+  --heading-letter-spacing: -0.035em;
+  --heading-weight: 600;
+  --article-h2-size: 1.25rem;
+}
+
+body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip) {
+  --color-background: #fcfaf5;
+  --gray-12: #352f2a;
+  --gray-11: #716254;
+  --gray-a5: #dcd5c9;
+  --theme-code-background: #f4eee3;
+  --accent-11: #943d20;
+  --accent-9: #994527;
+  --radius-2: 2px;
+  --radius-4: 2px;
+  --heading-font-family: Georgia, "Times New Roman", serif;
+  --heading-letter-spacing: -0.025em;
+  --heading-weight: 400;
+  --article-font: var(--heading-font-family);
+  --article-size: clamp(1.125rem, 1.05rem + 0.2vw, 1.1875rem);
+}
+
+body:has(.morsel-theme[data-theme-mode="reading"]) :is(.radix-themes, .tooltip) {
+  --color-background: #f6f9f4;
+  --gray-12: #254338;
+  --gray-11: #4c695c;
+  --gray-a5: #cadbd0;
+  --theme-code-background: #e4f0e6;
+  --accent-11: #276448;
+  --accent-9: #286149;
+  --radius-2: 13px;
+  --radius-4: 21px;
+  --heading-font-family: Arial, sans-serif;
+  --heading-letter-spacing: -0.023em;
+  --heading-weight: 600;
+  --article-font: var(--heading-font-family);
+  --article-leading: 1.82;
+  --article-width: 40rem;
+}
+
+body:has(.morsel-theme[data-diagram-theme]) .radix-themes {
+  --color-panel-solid: var(--color-background);
+  --color-panel-translucent: var(--color-background);
+  --color-surface: var(--color-background);
+  --gray-10: var(--gray-11);
+  --gray-a11: var(--gray-11);
+  --gray-a6: var(--gray-a5);
+  --gray-a3: var(--theme-code-background);
+  --accent-8: var(--accent-11);
+  --accent-10: var(--gray-12);
+  --accent-12: var(--accent-11);
+  --accent-a3: var(--theme-code-background);
+  --accent-a11: var(--accent-11);
+  --accent-contrast: #fff;
+  --radius-3: var(--radius-2);
+  --radius-5: var(--radius-4);
+  --radius-6: var(--radius-4);
+  --default-font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+
+body:has(.morsel-theme:not([data-diagram-theme])) .radix-themes {
+  --article-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
+  --article-leading: 1.75;
+}
+
+.radix-themes .rt-Heading {
+  font-weight: var(--heading-weight, var(--font-weight-bold));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:is(.home-page, .settings-page) > h1 {
+  font-size: clamp(1.875rem, 1.5rem + 1vw, 2.375rem);
+  line-height: 1.15;
 }
 
 .app-shell {
@@ -72,6 +167,7 @@ summary {
 
 .account-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   width: min(100%, 48rem);
   margin-inline: auto;
@@ -79,6 +175,7 @@ summary {
 
 .account-page fieldset {
   display: grid;
+  min-inline-size: 0;
   gap: 0.75rem;
   margin: 1rem 0;
   padding: 0;
@@ -201,46 +298,13 @@ summary {
 }
 
 .share-view {
-  overflow: hidden;
-  border: 1px solid var(--gray-a5);
-  border-radius: var(--radius-5);
-  background: var(--color-panel-solid);
-  box-shadow: var(--shadow-5);
+  width: min(100% - 2.25rem, var(--article-width, 42.375rem));
+  margin-inline: auto;
+  padding-block-end: 3rem;
 }
 
-.html-preview {
-  display: block;
-  width: 100%;
-  height: max(24rem, 75dvh);
-  border: 0;
-  background: white;
-  color-scheme: light;
-}
-
-.html-warning {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  font-size: var(--font-size-2);
-  background: var(--amber-a3);
-  color: var(--amber-12);
-}
-
-.document-header {
-  padding: clamp(1rem, 2vw, 1.25rem) clamp(1rem, 4vw, 2.5rem);
-}
-
-.document-actions button {
-  white-space: nowrap;
-}
-
-.action-feedback {
-  display: flex;
-  align-items: center;
-}
-
-.action-feedback:not(:empty) {
-  min-height: 1.5rem;
-  margin-top: 0.5rem;
+.share-view > :is(.markdown-document, .raw-markdown) {
+  margin-block: clamp(1.875rem, 5.5vw, 3.875rem) 0;
 }
 
 .gist-files {
@@ -249,10 +313,9 @@ summary {
   gap: 0.75rem;
   min-width: 0;
   margin: 0;
-  padding: 0.375rem clamp(1rem, 4vw, 2.5rem);
+  padding: 0.375rem 0;
   border: 0;
   border-bottom: 1px solid var(--gray-a5);
-  background: var(--gray-a2);
   color: var(--gray-11);
   font-size: var(--font-size-2);
 }
@@ -284,7 +347,7 @@ summary {
 
 .gist-file-count {
   flex-shrink: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--font-size-1);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -302,7 +365,7 @@ summary {
 }
 
 .gist-file-menu .gist-file-item:focus-visible {
-  outline: 2px solid var(--gray-8);
+  outline: 2px solid var(--theme-focus);
   outline-offset: -2px;
 }
 
@@ -311,22 +374,22 @@ summary {
   overflow-wrap: anywhere;
 }
 
-.markdown-document,
-.raw-markdown {
-  width: min(100%, 52rem);
-  margin-inline: auto;
-  padding: clamp(1.25rem, 5vw, 4rem);
-}
-
 .markdown-document {
-  font-family: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
-  font-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
-  line-height: 1.75;
+  font-family: var(--article-font, var(--default-font-family));
+  font-size: var(--article-size, clamp(1rem, 0.925rem + 0.2vw, 1.0625rem));
+  line-height: var(--article-leading, 1.67);
   overflow-wrap: anywhere;
 }
 
 .share-admin-detail .markdown-document {
+  width: min(100%, 52rem);
+  margin-inline: auto;
   padding: 1rem 0;
+}
+
+.markdown-document p:where(:not(.diagram-card *)) {
+  margin-block: 0.9em;
+  text-wrap: pretty;
 }
 
 .markdown-document > :first-child {
@@ -337,30 +400,37 @@ summary {
   margin-bottom: 0;
 }
 
-.markdown-document h1,
-.markdown-document h2,
-.markdown-document h3,
-.markdown-document h4 {
-  margin: 2em 0 0.65em;
+.markdown-document :where(h1, h2, h3, h4, h5, h6) {
+  margin: 1.3em 0 0.55em;
   color: var(--gray-12);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  line-height: 1.2;
-  scroll-margin-top: 1rem;
+  font-family: var(--heading-font-family);
+  font-weight: var(--heading-weight, 700);
+  letter-spacing: var(--heading-letter-spacing);
+  line-height: 1.15;
+  scroll-margin-block-start: 1rem;
+  text-wrap: balance;
 }
 
 .markdown-document h1 {
-  font-size: 2.35em;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.9375rem, 1.5rem + 1.5vw, 2.75rem);
+}
+
+body:has(.morsel-theme[data-theme-mode="gallery"]) .markdown-document h1::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 0.24em;
+  height: 0.24em;
+  margin: 0 0.3em 0.12em 0;
+  background: var(--accent-9);
 }
 
 .markdown-document h2 {
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--gray-a5);
-  font-size: 1.65em;
+  font-size: var(--article-h2-size, 1.5rem);
 }
 
 .markdown-document h3 {
-  font-size: 1.3em;
+  font-size: 1.15em;
 }
 
 .markdown-document a {
@@ -370,63 +440,64 @@ summary {
 }
 
 .markdown-document blockquote {
-  margin-inline: 0;
-  padding: 0.25rem 1.25rem;
-  border-left: 4px solid var(--accent-8);
+  margin: 1.3em 0;
+  padding: 0.75em 1.1em;
+  border-inline-start: 3px solid var(--accent-9);
+  border-start-end-radius: var(--radius-2);
+  border-end-end-radius: var(--radius-2);
   color: var(--gray-11);
-  background: var(--accent-a2);
+  background: var(--theme-code-background);
 }
 
-[data-appearance="light"] {
-  --syntax-comment: #6e7781;
-  --syntax-keyword: #cf222e;
+.markdown-document blockquote > :first-child {
+  margin-block-start: 0;
+}
+
+.markdown-document blockquote > :last-child {
+  margin-block-end: 0;
+}
+
+.radix-themes.light {
+  --syntax-comment: #596270;
+  --syntax-keyword: #ab1d2b;
   --syntax-string: #0a3069;
-  --syntax-title: #8250df;
+  --syntax-title: #6942ba;
   --syntax-variable: #953800;
   --syntax-meta: #0550ae;
-  --diagram-panel: #fff;
 
   color-scheme: light;
 }
 
-[data-appearance="dark"] {
+.radix-themes.dark {
   --syntax-comment: #8b949e;
   --syntax-keyword: #ff7b72;
   --syntax-string: #a5d6ff;
   --syntax-title: #d2a8ff;
   --syntax-variable: #ffa657;
   --syntax-meta: #79c0ff;
-  --diagram-panel: #111113;
 
   color-scheme: dark;
 }
 
-/* Radix Select portals create separate theme roots outside .morsel-theme. */
-[data-theme-mode="sepia"],
 body:has(.morsel-theme[data-theme-mode="sepia"]) .radix-themes {
   --color-background: #f4ecd8;
   --color-panel-solid: #fbf7ec;
   --color-panel-translucent: rgb(251 247 236 / 92%);
   --theme-code-background: #ede2c8;
-  --diagram-panel: #fbf7ec;
 }
 
-[data-theme-mode="sage"],
 body:has(.morsel-theme[data-theme-mode="sage"]) .radix-themes {
   --color-background: #edf3ea;
   --color-panel-solid: #f8fbf6;
   --color-panel-translucent: rgb(248 251 246 / 92%);
   --theme-code-background: #e4ede1;
-  --diagram-panel: #f8fbf6;
 }
 
-[data-theme-mode="midnight"],
 body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
   --color-background: #0e171f;
   --color-panel-solid: #14212b;
   --color-panel-translucent: rgb(20 33 43 / 92%);
   --theme-code-background: #172832;
-  --diagram-panel: #14212b;
 }
 
 .markdown-document code,
@@ -493,23 +564,21 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
 
 .markdown-document :not(pre) > code {
   padding: 0.15em 0.35em;
-  background: var(--gray-a3);
+  background: var(--theme-code-background);
 }
 
-.markdown-document pre,
+.markdown-document pre:where(:not(.ndv-source)),
 .raw-markdown {
   overflow: auto;
   padding: 1rem;
   border: 1px solid var(--gray-a5);
-  border-radius: var(--radius-4);
+  border-radius: var(--radius-2);
   background: var(--theme-code-background);
   line-height: 1.55;
   white-space: pre;
 }
 
 .raw-markdown {
-  width: calc(100% - clamp(2rem, 8vw, 6rem));
-  margin-block: clamp(1.25rem, 5vw, 4rem);
   min-height: 16rem;
 }
 
@@ -519,7 +588,7 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
   width: max-content;
   max-width: 100%;
   border-collapse: collapse;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--default-font-family);
   font-size: 0.9em;
 }
 
@@ -527,15 +596,14 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
 .markdown-document td {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--gray-a6);
-  text-align: left;
+  text-align: start;
 }
 
 .markdown-document th {
   background: var(--gray-a3);
 }
 
-.markdown-document img,
-.markdown-document svg {
+.markdown-document img {
   max-width: 100%;
   height: auto;
 }
@@ -572,13 +640,37 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
   max-height: 16rem;
 }
 
-.diagram-card {
-  --ndv-background: var(--diagram-panel, var(--color-background));
-  --ndv-foreground: var(--gray-12);
-  --ndv-border: var(--gray-a5);
-  --ndv-control: var(--gray-a3);
-  --ndv-radius: var(--radius-4);
-  --ndv-focus: var(--accent-9);
+/* Follow the last successful frame, which can differ from the selected theme during a retry. */
+.diagram-card.diagram-legacy {
+  --ndv-background: #fff;
+  --ndv-foreground: #21201c;
+  --ndv-border: #0000001f;
+  --ndv-control: #0000000f;
+  --ndv-radius: 8px;
+  --ndv-focus: #c04b00;
+}
+
+.diagram-card.diagram-sepia {
+  --ndv-background: #fbf7ec;
+  --ndv-focus: #a36200;
+}
+
+.diagram-card.diagram-sage {
+  --ndv-background: #f8fbf6;
+  --ndv-focus: #208368;
+}
+
+.diagram-card:is(.diagram-dark, .diagram-midnight) {
+  --ndv-background: #111113;
+  --ndv-foreground: #eeeeec;
+  --ndv-border: #ffffff26;
+  --ndv-control: #ffffff12;
+  --ndv-focus: #ff8b3e;
+}
+
+.diagram-card.diagram-midnight {
+  --ndv-background: #14212b;
+  --ndv-focus: #4ccce6;
 }
 
 .diagram-loading {
@@ -601,15 +693,20 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
 .tooltip {
   z-index: 20;
   padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-2);
-  background: var(--gray-12);
-  color: var(--gray-1);
-  font-size: var(--font-size-1);
+  border-radius: var(--radius-2, 4px);
+  background: var(--gray-12, CanvasText);
+  color: var(--color-background, var(--gray-1));
+  font-size: var(--font-size-1, 0.75rem);
   box-shadow: var(--shadow-3);
 }
 
 .tooltip-arrow {
-  fill: var(--gray-12);
+  fill: var(--gray-12, CanvasText);
+}
+
+body:has(.morsel-theme[data-appearance="dark"]) .tooltip {
+  --gray-12: CanvasText;
+  --color-background: Canvas;
 }
 
 @keyframes shimmer {
@@ -619,25 +716,9 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
 }
 
 @media (max-width: 640px) {
-  .theme-control {
-    position: absolute;
-  }
-
   .app-shell {
     width: min(100% - 1rem, 76rem);
     padding-top: 4.5rem;
-  }
-
-  .document-actions {
-    width: 100%;
-  }
-
-  .document-actions button {
-    flex: 1;
-  }
-
-  .markdown-document {
-    padding-inline: 1.25rem;
   }
 }
 

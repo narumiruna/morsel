@@ -87,10 +87,14 @@ test("loads and reloads guest preferences with only an account identity request"
 
   const theme = page.getByRole("combobox", { name: "Theme", exact: true })
   const style = page.getByRole("combobox", { name: "Mermaid style", exact: true })
-  await expect(theme).toHaveText("System")
+  await expect(theme).toHaveText("Modern minimal")
   await expect(style).toHaveText("Source style")
   await theme.click()
   await expect(page.getByRole("option")).toHaveText([
+    "Modern minimal",
+    "Architectural drafting",
+    "Modern gallery",
+    "Soft reading",
     "System",
     "Light",
     "Sepia",
@@ -134,6 +138,60 @@ test("loads and reloads guest preferences with only an account identity request"
   await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
+
+for (const [label, mode, paper, accent, font] of [
+  ["Modern minimal", "minimal", "rgb(255, 255, 255)", "rgb(40, 85, 217)", /Inter/],
+  ["Architectural drafting", "drafting", "rgb(252, 253, 255)", "rgb(7, 95, 186)", /monospace/],
+  ["Modern gallery", "gallery", "rgb(252, 250, 245)", "rgb(148, 61, 32)", /Georgia/],
+  ["Soft reading", "reading", "rgb(246, 249, 244)", "rgb(39, 100, 72)", /^Arial/],
+] as const) {
+  test(`${label} themes Settings, portals and the reader on a dark device`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.emulateMedia({ colorScheme: "dark" })
+    await mockShare(
+      page,
+      token,
+      "# Reader\n\n[Link](/)\n\n> Note\n\n`Code`\n\n| Table |\n| --- |\n| Cell |",
+    )
+    await page.goto("/settings")
+    const theme = page.getByRole("combobox", { name: "Theme", exact: true })
+    const root = page.locator(".morsel-theme")
+    await expect(theme).toHaveText("Modern minimal")
+    await expect(root).toHaveAttribute("data-appearance", "light")
+    if (mode === "minimal") await selectPreference(page, "Theme", "System")
+    await selectPreference(page, "Theme", label)
+    await page.reload()
+    await expect(theme).toHaveText(label)
+    await expect(root).toHaveAttribute("data-theme-mode", mode)
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "light")
+    await expect(root).toHaveCSS("background-color", paper)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-family", font)
+
+    await theme.press("Enter")
+    const menu = page.getByRole("listbox")
+    await expect(menu).toHaveCSS("background-color", paper)
+    await expect(menu.getByRole("option", { name: label, exact: true })).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(theme).toBeFocused()
+    await expect(theme).toHaveCSS("outline-color", accent)
+    await expect(theme).toHaveCSS("outline-style", "solid")
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+    await page.goto(`/s/${token}`)
+    const article = page.getByRole("article")
+    await expect(article.getByRole("heading")).toHaveCSS("font-family", font)
+    await expect(article.getByRole("link")).toHaveCSS("color", accent)
+    const surface = await article
+      .locator("blockquote")
+      .evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(surface).not.toBe(paper)
+    await expect(article.locator("code")).toHaveCSS("background-color", surface)
+    await expect(article.getByRole("columnheader")).toHaveCSS("background-color", surface)
+    await page.getByRole("button", { name: "Show raw Markdown" }).click()
+    await expect(page.locator(".raw-markdown")).toHaveCSS("background-color", surface)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  })
+}
 
 test("keeps preferences usable on Settings when the identity check is offline", async ({
   page,

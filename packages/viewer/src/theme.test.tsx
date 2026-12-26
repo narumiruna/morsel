@@ -1,19 +1,35 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
-import { ThemeControl, ThemeProvider, useAppearance } from "./theme"
+import { ThemeControl, ThemeProvider, useAppearance, useDiagramTheme } from "./theme"
+
+function mockDeviceAppearance(matches: boolean) {
+  const media = Object.assign(new EventTarget(), { matches })
+  vi.stubGlobal("matchMedia", () => media)
+  return (dark: boolean) => {
+    media.matches = dark
+    act(() => {
+      media.dispatchEvent(Object.assign(new Event("change"), { matches: dark }))
+    })
+  }
+}
 
 function AppearanceValue() {
   return (
     <>
       <ThemeControl />
       <output aria-label="Effective appearance">{useAppearance()}</output>
+      <output aria-label="Diagram theme">{useDiagramTheme()}</output>
     </>
   )
 }
 
 describe("ThemeProvider appearance context", () => {
   it.each([
+    ["minimal", "light", "blue", "slate"],
+    ["drafting", "light", "blue", "slate"],
+    ["gallery", "light", "bronze", "sand"],
+    ["reading", "light", "jade", "sage"],
     ["light", "light", "orange", "sand"],
     ["sepia", "light", "amber", "sand"],
     ["sage", "light", "jade", "sage"],
@@ -22,6 +38,7 @@ describe("ThemeProvider appearance context", () => {
   ] as const)(
     "restores the %s theme with %s appearance",
     (mode, appearance, accentColor, grayColor) => {
+      const setDark = mockDeviceAppearance(appearance === "light")
       localStorage.setItem("morsel-theme", mode)
       const { container } = render(
         <ThemeProvider>
@@ -34,52 +51,66 @@ describe("ThemeProvider appearance context", () => {
       expect(theme).toHaveAttribute("data-appearance", appearance)
       expect(theme).toHaveAttribute("data-accent-color", accentColor)
       expect(theme).toHaveAttribute("data-gray-color", grayColor)
+      setDark(appearance === "dark")
+      setDark(appearance === "light")
+      expect(screen.getByLabelText("Effective appearance")).toHaveTextContent(appearance)
+      expect(screen.getByLabelText("Diagram theme")).toHaveTextContent(mode)
+      expect(localStorage.getItem("morsel-theme")).toBe(mode)
     },
   )
 
-  it("offers and persists every theme", async () => {
+  it.each([null, "invalid"])("uses Modern minimal for %s on a dark device", (stored) => {
+    const setDark = mockDeviceAppearance(true)
+    if (stored !== null) localStorage.setItem("morsel-theme", stored)
+    render(
+      <ThemeProvider>
+        <AppearanceValue />
+      </ThemeProvider>,
+    )
+
+    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("Modern minimal")
+    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("minimal")
+    setDark(false)
+    setDark(true)
+    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+    expect(localStorage.getItem("morsel-theme")).toBe(stored)
+  })
+
+  it("updates the diagram theme even when the appearance stays light", async () => {
     render(
       <ThemeProvider>
         <AppearanceValue />
       </ThemeProvider>,
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "System",
-      "Light",
-      "Sepia",
-      "Sage",
-      "Dark",
-      "Midnight",
-    ])
-    await user.click(screen.getByRole("option", { name: "Sepia" }))
+    const theme = screen.getByRole("combobox", { name: "Theme" })
+    await user.click(theme)
+    await user.click(screen.getByRole("option", { name: "Modern gallery" }))
+    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("gallery")
+    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+    expect(localStorage.getItem("morsel-theme")).toBe("gallery")
 
-    expect(localStorage.getItem("morsel-theme")).toBe("sepia")
+    await user.click(theme)
+    await user.click(screen.getByRole("option", { name: "Light" }))
+    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("light")
     expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
   })
 
-  it("updates system appearance consumers", () => {
-    let listener: ((event: MediaQueryListEvent) => void) | undefined
-    window.matchMedia = vi.fn().mockReturnValue({
-      matches: false,
-      media: "(prefers-color-scheme: dark)",
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: (_type: string, next: (event: MediaQueryListEvent) => void) => {
-        listener = next
-      },
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })
+  it("resolves System to the current device palette for the diagram frame", () => {
+    const setDark = mockDeviceAppearance(true)
+    localStorage.setItem("morsel-theme", "system")
     render(
       <ThemeProvider>
         <AppearanceValue />
       </ThemeProvider>,
     )
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
-    act(() => listener?.({ matches: true } as MediaQueryListEvent))
+
     expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("dark")
+    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("dark")
+    setDark(false)
+    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("light")
+    expect(localStorage.getItem("morsel-theme")).toBe("system")
   })
 })

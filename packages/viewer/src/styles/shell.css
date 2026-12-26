@@ -14,14 +14,21 @@
   text-decoration: none;
 }
 
+.settings-navigation a {
+  color: var(--accent-12);
+}
+
 .app-header a:hover,
 .settings-navigation a:hover {
   text-decoration: underline;
 }
 
-.app-brand {
+.app-header .app-brand {
+  color: var(--gray-12);
+  font-family: var(--heading-font-family);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: var(--heading-weight, 700);
+  letter-spacing: var(--heading-letter-spacing);
 }
 
 .app-header > nav,
@@ -68,10 +75,6 @@
   flex-wrap: wrap;
   gap: 0.75rem 1.25rem;
   padding-block: 0.5rem;
-}
-
-.settings-navigation a {
-  color: var(--accent-12);
 }
 
 .app-header [aria-current="page"],

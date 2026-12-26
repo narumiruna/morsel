@@ -1,14 +1,22 @@
 .settings-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   width: min(100%, 42rem);
   margin-inline: auto;
 }
 
 .settings-card {
+  container: settings / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   padding: 1.25rem;
+}
+
+.settings-card h2 {
+  font-size: 1.4375rem;
+  line-height: 1.2;
 }
 
 .settings-control {
@@ -20,11 +28,25 @@
 }
 
 .settings-control > button {
-  min-width: 11rem;
+  min-width: min(100%, 14rem);
   min-height: 2.75rem;
+  max-width: 100%;
+  border: 1px solid var(--gray-10);
+  box-shadow: none;
 }
 
-@media (max-width: 480px) {
+.settings-control > button:focus-visible {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .rt-SelectContent .rt-SelectItem {
+    min-block-size: 2.75rem;
+  }
+}
+
+@container settings (max-width: 26rem) {
   .settings-control {
     align-items: stretch;
     flex-direction: column;

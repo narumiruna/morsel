@@ -1,47 +1,67 @@
+import type { DiagramTheme } from "@narumitw/diagram-viewer"
 import { Select, Theme, type ThemeProps } from "@radix-ui/themes"
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
 
 export type Appearance = "light" | "dark"
 
-type ThemeOption = {
-  value: "system" | "light" | "sepia" | "sage" | "dark" | "midnight"
-  label: string
-}
+const diagramThemes = [
+  { value: "minimal", label: "Modern minimal" },
+  { value: "drafting", label: "Architectural drafting" },
+  { value: "gallery", label: "Modern gallery" },
+  { value: "reading", label: "Soft reading" },
+] as const satisfies readonly { value: DiagramTheme; label: string }[]
 
 const themeOptions = [
+  ...diagramThemes,
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "sepia", label: "Sepia" },
   { value: "sage", label: "Sage" },
   { value: "dark", label: "Dark" },
   { value: "midnight", label: "Midnight" },
-] as const satisfies readonly ThemeOption[]
+] as const
 
 export type ThemeMode = (typeof themeOptions)[number]["value"]
-type FixedThemeMode = Exclude<ThemeMode, "system">
+export type FixedThemeMode = Exclude<ThemeMode, "system">
 type ThemePreset = {
   appearance: Appearance
   accentColor: NonNullable<ThemeProps["accentColor"]>
   grayColor: NonNullable<ThemeProps["grayColor"]>
+  radius?: ThemeProps["radius"]
 }
 
-const themePresets = {
+const themePresets: Record<FixedThemeMode, ThemePreset> = {
+  minimal: { appearance: "light", accentColor: "blue", grayColor: "slate" },
+  drafting: { appearance: "light", accentColor: "blue", grayColor: "slate", radius: "none" },
+  gallery: { appearance: "light", accentColor: "bronze", grayColor: "sand", radius: "small" },
+  reading: { appearance: "light", accentColor: "jade", grayColor: "sage", radius: "large" },
   light: { appearance: "light", accentColor: "orange", grayColor: "sand" },
   sepia: { appearance: "light", accentColor: "amber", grayColor: "sand" },
   sage: { appearance: "light", accentColor: "jade", grayColor: "sage" },
   dark: { appearance: "dark", accentColor: "orange", grayColor: "sand" },
   midnight: { appearance: "dark", accentColor: "cyan", grayColor: "slate" },
-} as const satisfies Record<FixedThemeMode, ThemePreset>
+}
 
+const defaultMode: ThemeMode = "minimal"
 const storageKey = "morsel-theme"
 const AppearanceContext = createContext<Appearance>("light")
-const ThemeControlContext = createContext({
-  mode: "system" as ThemeMode,
-  updateMode: (_next: string) => {},
-})
+const ThemeControlContext = createContext<{
+  mode: ThemeMode
+  updateMode: (next: string) => void
+}>({ mode: defaultMode, updateMode: () => {} })
 
 export function useAppearance(): Appearance {
   return useContext(AppearanceContext)
+}
+
+export function useDiagramTheme(): FixedThemeMode {
+  const { mode } = useContext(ThemeControlContext)
+  const appearance = useAppearance()
+  return mode === "system" ? appearance : mode
+}
+
+export function diagramThemeFor(mode: ThemeMode) {
+  return diagramThemes.find((theme) => theme.value === mode)?.value
 }
 
 function isThemeMode(value: string | null): value is ThemeMode {
@@ -51,19 +71,19 @@ function isThemeMode(value: string | null): value is ThemeMode {
 function initialMode(): ThemeMode {
   try {
     const stored = localStorage.getItem(storageKey)
-    return isThemeMode(stored) ? stored : "system"
+    return isThemeMode(stored) ? stored : defaultMode
   } catch {
-    return "system"
+    return defaultMode
   }
 }
 
-export function ThemeControl() {
+export function ThemeControl({ descriptionId }: { descriptionId?: string }) {
   const { mode, updateMode } = useContext(ThemeControlContext)
   return (
     <div className="settings-control">
       <span>Theme</span>
       <Select.Root value={mode} onValueChange={updateMode}>
-        <Select.Trigger aria-label="Theme" />
+        <Select.Trigger aria-label="Theme" aria-describedby={descriptionId} />
         <Select.Content>
           {themeOptions.map((option) => (
             <Select.Item key={option.value} value={option.value}>
@@ -87,9 +107,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", update)
   }, [media])
 
-  const appearance =
-    mode === "system" ? (systemDark ? "dark" : "light") : themePresets[mode].appearance
-  const palette = mode === "system" ? themePresets[appearance] : themePresets[mode]
+  const palette = themePresets[mode === "system" ? (systemDark ? "dark" : "light") : mode]
+  const { appearance } = palette
   const updateMode = (next: string) => {
     if (!isThemeMode(next)) return
     try {
@@ -106,9 +125,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         appearance={appearance}
         accentColor={palette.accentColor}
         grayColor={palette.grayColor}
-        radius="medium"
+        radius={palette.radius ?? "medium"}
         className="morsel-theme"
         data-theme-mode={mode}
+        data-diagram-theme={diagramThemeFor(mode)}
         data-appearance={appearance}
       >
         <ThemeControlContext.Provider value={{ mode, updateMode }}>

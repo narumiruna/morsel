@@ -1,6 +1,6 @@
 .home-page {
   width: min(100%, 42rem);
-  margin: clamp(1rem, 7vh, 4rem) auto 0;
+  margin: clamp(1rem, 7dvh, 4rem) auto 0;
   padding: clamp(1.25rem, 4vw, 2.5rem);
 }
 
@@ -34,11 +34,6 @@
   background: var(--color-background);
   color: var(--gray-12);
   font: inherit;
-}
-
-.document-entry input:focus-visible {
-  outline: 3px solid var(--accent-12);
-  outline-offset: 3px;
 }
 
 .document-entry input[aria-invalid="true"] {

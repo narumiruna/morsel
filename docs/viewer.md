@@ -1,10 +1,18 @@
 # Viewer features
 
-Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts. It offers system-aware light and dark modes plus Sepia, Sage, and Midnight reader themes. Authored HTML is disabled in Markdown and Gists. Markdown is sanitized before trusted math and syntax-highlighting renderers run; see the [security model](design.md#security-model).
+Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts. Authored HTML is disabled in Markdown and Gists. Markdown is sanitized before trusted math and syntax-highlighting renderers run; see the [security model](design.md#security-model).
+
+## Markdown and GitHub Gists
+
+One header combines navigation, view information and document actions. Use **Raw** to inspect the Markdown and **Rendered** to return to the article. Copy or download the source in either mode. **Copy URL** copies the reader link. The header wraps on narrow screens and scrolls with the document.
+
+For a Gist, the row below the header shows the filename and file count. If there are multiple Markdown files, choose one there. Copy and download use the selected file. **Open on GitHub** opens the original Gist. The bundled example at `/example` uses no share views.
 
 ## Interactive HTML
 
 For [HTML shares](usage.md#share-interactive-html), the public reader runs inline scripts inside a sandboxed frame. The page cannot read Morsel's cookies, account data or parent document. External scripts, stylesheets, images and API calls are blocked. Use inline CSS and scripts and embed assets as data URLs. Forms cannot submit, open popups or navigate the top page.
+
+The sandbox fills the viewport and keeps the author's styles. Select the **HTML tools** ellipsis to open navigation, view information, warnings and document actions beside the button. Drag the button or focus it and use the arrow keys to move it. You can also select **Move left** or **Move right** in the panel. Press Escape or select outside the panel to close it. Moving the button or opening the panel does not restart the page.
 
 **Raw** shows source without running it. Switching back to **Rendered** restarts the sandbox without using another view. Opening a downloaded HTML file locally bypasses the sandbox. Only do this for files you trust. The owner's Shares dialog always shows source.
 
@@ -14,7 +22,8 @@ The main header links to **Morsel**, **Shares**, and **Settings**. Open **Settin
 
 Reader preferences are public and need no account. Settings checks the current account to show the account menu and admin-only Invitations. Preferences remain available while this check is pending or fails. Account settings require sign-in.
 
-- **Theme** offers System, Light, Sepia, Sage, Dark, and Midnight. System follows the device's light or dark appearance.
+- **Theme** defaults to **Modern minimal** when no valid preference is available. **Architectural drafting** uses blue accents and monospace headings. **Modern gallery** uses warm paper and serif headings. **Soft reading** uses green tones and wider line spacing. These themes apply to the site, reader controls, diagram frames and Mermaid flowcharts.
+- **System**, **Light**, **Sepia**, **Sage**, **Dark** and **Midnight** remain available. Only **System** follows changes to the device's light or dark appearance.
 - **Mermaid style** offers Source style, Classic, and Hand-drawn. The choice applies to all Mermaid diagrams. Source style clears the saved choice and uses each diagram's own configuration.
 
 Changes apply immediately and are saved automatically in local storage for the same browser profile and origin. Existing saved choices are retained. Preferences do not change Markdown or sync across devices. If storage is unavailable, changes apply only while the viewer remains open.
@@ -71,12 +80,12 @@ Select the global Mermaid style on the [Settings page](#settings). Diagram toolb
 
 Fullscreen uses the browser API when available and an in-page fallback otherwise. Inline one-finger gestures continue scrolling the document. In fullscreen, one finger pans and two fingers pan and zoom. Escape closes fallback fullscreen and returns focus to the control that opened it.
 
-The toolbar can show or copy source, download sanitized SVG, and create a local PNG. There is no Copy SVG action. PNG output is limited to 8,192 pixels per dimension and 16 million pixels. Export never calls an external rendering service. Diagrams rerender for light and dark appearances and style changes. The last successful SVG remains visible if an update fails; exports use that SVG until a new render succeeds.
+The toolbar can show or copy source, download sanitized SVG, and create a local PNG. There is no Copy SVG action. PNG output is limited to 8,192 pixels per dimension and 16 million pixels. Export never calls an external rendering service. Flowchart themes respect explicit node and link colors. Use the `ndv-emphasis` class to highlight a node with the theme's emphasis color. Other diagram types retain their renderer styles. If an update fails, the viewer keeps the last successful SVG, frame theme and PNG background until a new render succeeds.
 
 Diagrams near the viewport render on demand. Failed renders preserve their source and expose **Retry diagram**. Morsel allows up to 20 diagrams per document and 50 KiB of UTF-8 source per diagram. Morsel renders diagrams one at a time with Mermaid's `securityLevel: "strict"`. Mermaid 13 renders labels as SVG text. Morsel uses `@mermaid-js/plugin-hand-drawn` for the Hand-drawn style and sanitizes the SVG with DOMPurify.
 
 ## Vega-Lite charts
 
-Fenced `vega-lite` blocks containing JSON render as SVG charts near the viewport and rerender for light and dark appearances. Charts use the same fit, zoom, pan, fullscreen, source, copy, SVG export, and PNG export controls as Mermaid diagrams. Morsel allows up to 20 charts per document, 20 repeated views per chart, and 50 KiB of UTF-8 source per chart.
+Fenced `vega-lite` blocks containing JSON render as SVG charts near the viewport and rerender for light and dark appearances. The site theme sets the frame and PNG background without replacing authored data colors. Charts use the same fit, zoom, pan, fullscreen, source, copy, SVG export, and PNG export controls as Mermaid diagrams. Morsel allows up to 20 charts per document, 20 repeated views per chart, and 50 KiB of UTF-8 source per chart.
 
 Chart data must be inline. The viewer disables Vega-Lite external data, image, and link resources, expansive data generators and transforms, authored embed options, tooltips, and action menus.

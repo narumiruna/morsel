@@ -1,7 +1,7 @@
 import { ExclamationTriangleIcon, ReloadIcon } from "@radix-ui/react-icons"
 import { Button, Callout } from "@radix-ui/themes"
 import { useEffect, useRef, useState } from "react"
-import { useAppearance } from "../theme"
+import { type Appearance, type FixedThemeMode, useAppearance, useDiagramTheme } from "../theme"
 import { DiagramViewer } from "./DiagramViewer"
 import { useDiagramVisibility } from "./useDiagramVisibility"
 import { maxVegaLiteBytes, renderVegaLite } from "./vegaLiteRenderer"
@@ -42,51 +42,10 @@ function ChartError({
 }
 
 export function VegaLiteChart({ source, index }: { source: string; index: number }) {
-  const appearance = useAppearance()
-  const chart = useRef<HTMLDivElement>(null)
-  const [ready, setReady] = useState(false)
-  const [error, setError] = useState("")
-  const [retry, setRetry] = useState(0)
   const byteLength = new TextEncoder().encode(source).byteLength
   const withinLimits = index < maxVegaLiteCharts && byteLength <= maxVegaLiteBytes
 
   const { pending, eligible } = useDiagramVisibility(withinLimits)
-
-  // `retry` deliberately restarts a failed render even when all render inputs are unchanged.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry is an explicit render generation.
-  useEffect(() => {
-    if (!withinLimits || !eligible) return
-    const target = chart.current
-    if (!target) return
-    let active = true
-    let finalize: (() => void) | undefined
-    const mount = document.createElement("div")
-    mount.className = "vega-lite-render"
-    setReady(false)
-    setError("")
-    target.replaceChildren(mount)
-    void renderVegaLite(mount, source, appearance).then(
-      (result) => {
-        if (!active) {
-          result.finalize()
-          mount.remove()
-          return
-        }
-        finalize = result.finalize
-        setReady(true)
-      },
-      () => {
-        mount.remove()
-        if (!active) return
-        setError("This Vega-Lite chart could not be rendered.")
-      },
-    )
-    return () => {
-      active = false
-      finalize?.()
-      mount.remove()
-    }
-  }, [appearance, eligible, retry, source, withinLimits])
 
   if (index >= maxVegaLiteCharts) {
     return (
@@ -109,24 +68,88 @@ export function VegaLiteChart({ source, index }: { source: string; index: number
       />
     )
   }
-  if (error) {
-    return (
-      <ChartError
-        message={error}
-        source={source}
-        onRetry={() => {
-          setError("")
-          setRetry((value) => value + 1)
-        }}
-      />
+  return <MountedChart key={source} source={source} />
+}
+
+function MountedChart({ source }: { source: string }) {
+  const appearance = useAppearance()
+  const theme = useDiagramTheme()
+  const chart = useRef<HTMLDivElement>(null)
+  const dispose = useRef<(() => void) | undefined>(undefined)
+  const [result, setResult] = useState<{
+    appearance: Appearance
+    theme: FixedThemeMode
+  }>()
+  const [error, setError] = useState("")
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => () => dispose.current?.(), [])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry is an explicit render generation.
+  useEffect(() => {
+    const target = chart.current
+    if (!target) return
+    setError("")
+    // A frame-only change must not reset the chart's live inputs.
+    if (result?.appearance === appearance) {
+      if (result.theme !== theme) setResult({ appearance, theme })
+      return
+    }
+
+    let pending = true
+    const mount = document.createElement("div")
+    mount.className = "vega-lite-render"
+    if (result) {
+      mount.style.position = "absolute"
+      mount.style.visibility = "hidden"
+    }
+    target.append(mount)
+    void renderVegaLite(mount, source, appearance).then(
+      ({ finalize }) => {
+        if (!pending) {
+          finalize()
+          return
+        }
+        pending = false
+        dispose.current?.()
+        dispose.current = () => {
+          finalize()
+          mount.remove()
+        }
+        mount.style.position = ""
+        mount.style.visibility = ""
+        setResult({ appearance, theme })
+      },
+      () => {
+        mount.remove()
+        if (pending) setError("This Vega-Lite chart could not be rendered.")
+      },
     )
+    return () => {
+      if (pending) mount.remove()
+      pending = false
+    }
+  }, [appearance, result, retry, source, theme])
+
+  function retryRender() {
+    setError("")
+    setRetry((value) => value + 1)
+  }
+
+  if (error && !result) {
+    return <ChartError message={error} source={source} onRetry={retryRender} />
   }
 
   return (
     <DiagramViewer
-      appearance={appearance}
+      appearance={result?.appearance ?? appearance}
+      theme={result?.theme ?? theme}
       kind="vega-lite"
-      ready={ready}
+      contentVersion={result?.appearance}
+      ready={!!result}
+      refreshing={!!result && result.appearance !== appearance && !error}
+      renderError={error}
+      retryRender={retryRender}
       source={source}
       stageRef={chart}
     />

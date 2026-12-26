@@ -1,9 +1,50 @@
-import { expect, type Locator, test } from "@playwright/test"
+import { readFile } from "node:fs/promises"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 
 async function requireBoundingBox(locator: Locator, description: string) {
   const box = await locator.boundingBox()
   if (!box) throw new Error(`Expected ${description} to have a bounding box`)
   return box
+}
+
+async function expectReaderLayout(page: Page) {
+  const banner = page.getByRole("banner")
+  await expect(banner).toHaveCount(1)
+  await expect(page.getByRole("heading", { name: "Morsel", exact: true })).toHaveCount(0)
+  for (const name of ["Morsel home", "Shares", "Settings"]) {
+    await expect(banner.getByRole("link", { name, exact: true })).toBeVisible()
+  }
+  await expect(banner.locator(".document-actions").getByRole("button")).toHaveCount(4)
+  const controls = banner.locator("a, button, .rt-Badge")
+  for (const control of await controls.all()) {
+    await expect(control).toBeInViewport({ ratio: 1 })
+  }
+  const width = await page.evaluate(() => document.documentElement.clientWidth)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  const main = await requireBoundingBox(page.getByRole("main"), "reader")
+  expect(Math.abs(main.x * 2 + main.width - width)).toBeLessThan(2)
+  if (width >= 1200) {
+    expect(main.width).toBeLessThan(width)
+    const rowsOverlap = await controls.evaluateAll((elements) => {
+      const boxes = elements.map((element) => element.getBoundingClientRect())
+      return Math.max(...boxes.map((box) => box.top)) < Math.min(...boxes.map((box) => box.bottom))
+    })
+    expect(rowsOverlap, "navigation, badges and actions share one row").toBe(true)
+  }
+}
+
+async function expectMarkdownDownload(page: Page, filename: string, markdown: string) {
+  const main = page.getByRole("main")
+  const before = await requireBoundingBox(main, "reader")
+  const pending = page.waitForEvent("download")
+  await page.getByRole("banner").getByRole("button", { name: "Download Markdown" }).click()
+  const download = await pending
+  const status = page.getByRole("banner").getByRole("status")
+  await expect(status).toHaveText("Download started")
+  await expect(status).toBeInViewport({ ratio: 1 })
+  expect((await requireBoundingBox(main, "reader")).y).toBe(before.y)
+  expect(download.suggestedFilename()).toBe(filename)
+  expect(await readFile(await download.path())).toEqual(Buffer.from(markdown))
 }
 
 const token = "A".repeat(43)
@@ -30,6 +71,9 @@ flowchart LR
 \`\`\``
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/v1/account", (route) =>
+    route.fulfill({ json: { authenticated: false, setup_required: false } }),
+  )
   await page.route(`**/v1/shares/${token}`, async (route) => {
     await route.fulfill({
       status: 200,
@@ -38,7 +82,8 @@ test.beforeEach(async ({ page }) => {
         content,
         created_at: "2026-01-01T00:00:00Z",
         view_count: 1,
-        views_remaining: 4,
+        views_remaining: 0,
+        expires_at: "2030-01-02T12:00:00Z",
       }),
     })
   })
@@ -147,9 +192,17 @@ for (const reader of ["path", "fragment", "gist"] as const) {
     const destination =
       reader === "gist" ? `/gist/#${gist}` : reader === "fragment" ? `/#/s/${token}` : `/s/${token}`
     await page.goto(destination)
+    if (reader === "gist") {
+      const files = page.getByRole("group", { name: "Gist files" })
+      await expect(files.getByText("README.md")).toBeVisible()
+      await expect(files.getByText("1 file")).toBeVisible()
+      await expect(files.getByRole("combobox")).toHaveCount(0)
+    }
+    await expect(page.getByRole("main")).toHaveAccessibleName(/\S/)
     const reference = page.locator("a[data-footnote-ref]")
     await reference.click()
     await expect(page.locator(".footnotes li")).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
     await page.locator("a[data-footnote-backref]").click()
     await expect(reference).toBeInViewport()
     if (reader !== "path") await expect(page).toHaveURL(new URL(destination, page.url()).href)
@@ -157,7 +210,12 @@ for (const reader of ["path", "fragment", "gist"] as const) {
   })
 }
 
-test("loads Gist Markdown directly from GitHub without credentials", async ({ page }) => {
+test("Gist actions follow keyboard selection in Raw without another GitHub request", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const charts = "# Gist Charts\n\nGrowth → 25%\n"
   let requests = 0
   let authorization = ""
   await page.route(`https://api.github.com/gists/${gist}`, async (route) => {
@@ -178,7 +236,7 @@ test("loads Gist Markdown directly from GitHub without credentials", async ({ pa
           "charts.md": {
             filename: "charts.md",
             language: "Markdown",
-            content: "# Gist Charts",
+            content: charts,
             truncated: false,
           },
         },
@@ -187,12 +245,48 @@ test("loads Gist Markdown directly from GitHub without credentials", async ({ pa
   })
 
   const response = await page.goto(`/gist/#${gist}`)
+  const readerURL = page.url()
   expect(response).not.toBeNull()
   await expect(page.getByRole("heading", { name: "Browser Gist" })).toBeVisible()
+  const banner = page.getByRole("banner")
+  await expect(banner.getByText("GitHub Gist")).toBeVisible()
+  await expect(banner).not.toContainText(/View \d|remaining|Expires/)
+  await expect(banner.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute(
+    "href",
+    `https://gist.github.com/${gist}`,
+  )
   const fileSelector = page.getByRole("combobox", { name: "Markdown file" })
   await expect(fileSelector).toContainText("README.md")
-  await fileSelector.click()
-  await page.getByRole("option", { name: "charts.md" }).click()
+  await banner.getByRole("button", { name: "Show raw Markdown" }).click()
+  await expect(page.locator(".raw-markdown")).toHaveText("# Browser Gist")
+  const copy = banner.getByRole("button", { name: "Copy Markdown" })
+  await copy.click()
+  await expect(banner.getByRole("status")).toHaveText("Markdown copied")
+  await fileSelector.press("ArrowDown")
+  await expect(page.getByRole("option", { name: "README.md" })).toBeFocused()
+  await page.keyboard.press("End")
+  await expect(page.getByRole("option", { name: "charts.md" })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(fileSelector).toBeFocused()
+  await expect(fileSelector).toContainText("charts.md")
+  await expect(page.getByRole("main")).toHaveAccessibleName("charts.md")
+  await expect(page.locator(".raw-markdown")).toHaveText(charts)
+  expect(await banner.textContent()).not.toContain("Markdown copied")
+
+  await copy.click()
+  await expect(banner.getByRole("status")).toHaveText("Markdown copied")
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(charts)
+  await expectMarkdownDownload(page, "charts.md", charts)
+  await banner.getByRole("button", { name: "Show rendered document" }).click()
+  await expect(page.getByRole("heading", { name: "Gist Charts" })).toBeVisible()
+  await banner.getByRole("button", { name: "Copy URL" }).click()
+  await expect(banner.getByRole("status")).toHaveText("URL copied")
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readerURL)
+  await banner.getByRole("link", { name: "Settings" }).click()
+  await page.getByRole("combobox", { name: "Theme", exact: true }).click()
+  await page.getByRole("option", { name: "Modern gallery" }).click()
+  await page.goBack()
+  await expect(fileSelector).toContainText("charts.md")
   await expect(page.getByRole("heading", { name: "Gist Charts" })).toBeVisible()
   expect(requests).toBe(1)
   expect(authorization).toBe("")
@@ -228,7 +322,15 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
   const theme = page.getByRole("combobox", { name: "Theme" })
   const themeRoot = page.locator(".morsel-theme")
   const portal = page.locator(".rt-SelectContent")
-  for (const [label, mode, panelColor] of [
+  const panelColor = (locator: Locator) =>
+    locator.evaluate((element) =>
+      getComputedStyle(element).getPropertyValue("--color-panel-solid").trim(),
+    )
+  for (const [label, mode, legacyColor] of [
+    ["Modern minimal", "minimal"],
+    ["Architectural drafting", "drafting"],
+    ["Modern gallery", "gallery"],
+    ["Soft reading", "reading"],
     ["Sepia", "sepia", "#fbf7ec"],
     ["Sage", "sage", "#f8fbf6"],
     ["Midnight", "midnight", "#14212b"],
@@ -238,16 +340,12 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
     await theme.click()
     await page.getByRole("option", { name: label, exact: true }).click()
     await expect(themeRoot).toHaveAttribute("data-theme-mode", mode)
+    const expected = legacyColor ?? (await panelColor(themeRoot))
+    expect(expected).not.toBe("")
     for (const selector of [theme, page.getByRole("combobox", { name: "Mermaid style" })]) {
       await selector.click()
       await expect(portal).toBeVisible()
-      await expect
-        .poll(() =>
-          portal.evaluate((element) =>
-            getComputedStyle(element).getPropertyValue("--color-panel-solid").trim(),
-          ),
-        )
-        .toBe(panelColor)
+      await expect.poll(() => panelColor(portal)).toBe(expected)
       await page.keyboard.press("Escape")
     }
 
@@ -255,22 +353,23 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "First document" })).toBeVisible()
     await page.getByRole("combobox", { name: "Markdown file" }).click()
     await expect(portal).toBeVisible()
-    await expect
-      .poll(() =>
-        portal.evaluate((element) =>
-          getComputedStyle(element).getPropertyValue("--color-panel-solid").trim(),
-        ),
-      )
-      .toBe(panelColor)
+    await expect.poll(() => panelColor(portal)).toBe(expected)
     await page.keyboard.press("Escape")
   }
   expect(requests).toBe(1)
 })
 
-for (const width of [1280, 375]) {
+const readerViewports = [
+  { width: 1344, height: 760 },
+  { width: 390, height: 844 },
+  { width: 320, height: 844 },
+]
+
+for (const viewport of readerViewports) {
+  const { width } = viewport
   for (const theme of ["light", "dark"]) {
     test(`Gist file picker fits ${width}px in ${theme} mode`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 800 })
+      await page.setViewportSize(viewport)
       await page.addInitScript((mode) => localStorage.setItem("morsel-theme", mode), theme)
       const filenames = [
         "01-flow-and-growth.md",
@@ -292,10 +391,10 @@ for (const width of [1280, 375]) {
       await page.goto(`/gist/#${gist}`)
       await expect(page.getByRole("heading", { name: "Document 1" })).toBeVisible()
       const picker = page.getByRole("combobox", { name: "Markdown file" })
-      const header = await requireBoundingBox(page.locator(".document-header"), "document header")
+      await expectReaderLayout(page)
+      const header = await requireBoundingBox(page.getByRole("banner"), "reader header")
       const trigger = await requireBoundingBox(picker, "file picker trigger")
       expect(trigger.y).toBeGreaterThanOrEqual(header.y + header.height)
-      expect(header.height).toBeLessThanOrEqual(width > 640 ? 100 : 150)
       const toolbar = await requireBoundingBox(
         page.getByRole("group", { name: "Gist files" }),
         "Gist files toolbar",
@@ -306,9 +405,7 @@ for (const width of [1280, 375]) {
         "selected filename",
       )
       expect(trigger.width - shortFilename.width).toBeLessThanOrEqual(48)
-      const feedback = page.locator(".action-feedback")
-      await expect(feedback).toBeEmpty()
-      expect((await requireBoundingBox(feedback, "action feedback")).height).toBe(0)
+      await expect(page.getByRole("group", { name: "Gist files" })).toContainText("3 files")
       await testInfo.attach("compact-header", {
         body: await page.screenshot({ animations: "disabled" }),
         contentType: "image/png",
@@ -348,27 +445,57 @@ for (const width of [1280, 375]) {
       await page.keyboard.press("Escape")
       await expect(menu).not.toBeVisible()
       await expect(picker).toBeFocused()
-      await page.getByRole("button", { name: "Download Markdown" }).click()
-      await expect(page.getByRole("status")).toContainText("Download started")
-      await expect(page.getByRole("status")).toBeVisible()
+      await expectMarkdownDownload(page, filenames[2], "# Document 3")
     })
   }
 }
 
-test("supports keyboard navigation at desktop and narrow widths", async ({ page }) => {
-  const viewports = [
-    { width: 1280, height: 800 },
-    { width: 375, height: 667 },
-  ]
-  for (const [index, viewport] of viewports.entries()) {
+test("one Markdown header keeps actions keyboard accessible across widths on the last view", async ({
+  page,
+}) => {
+  let reads = 0
+  page.on("request", (request) => {
+    if (request.url().includes(`/v1/shares/${token}`)) reads += 1
+  })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.goto(`/#/s/${token}`)
+  await expect(page.getByRole("heading", { name: "Browser smoke" })).toBeVisible()
+  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "minimal")
+  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "light")
+  const banner = page.getByRole("banner")
+  await expect(banner.getByText("View 1")).toBeVisible()
+  await expect(banner.getByText("0 remaining")).toBeVisible()
+  await expect(banner.getByText(/^Expires /)).toBeVisible()
+  for (const viewport of readerViewports) {
     await page.setViewportSize(viewport)
-    if (index === 0) await page.goto(`#/s/${token}`)
-    else await page.reload()
-    await expect(page.getByRole("heading", { name: "Browser smoke" })).toBeVisible()
-    await page.keyboard.press("Tab")
-    await expect(page.locator(":focus")).toBeVisible()
-    await page.getByRole("button", { name: "Show raw Markdown" }).focus()
+    await expectReaderLayout(page)
+    await banner.getByRole("link", { name: "Settings" }).press("Tab")
+    await expect(banner.getByRole("button", { name: "Show raw Markdown" })).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page.locator(".raw-markdown")).toContainText("Browser smoke")
+    await expect(page.locator(".raw-markdown")).toHaveText(content)
+    await expectReaderLayout(page)
+    const rendered = banner.getByRole("button", { name: "Show rendered document" })
+    await expect(rendered).toBeFocused()
+    if (viewport.width === 320) await expectMarkdownDownload(page, "morsel.md", content)
+    await rendered.press("Enter")
+    await expect(page.getByRole("heading", { name: "Browser smoke" })).toBeVisible()
   }
+  expect(reads).toBe(1)
+})
+
+test("the bundled example downloads locally from the same reader header", async ({ page }) => {
+  const requests: string[] = []
+  await page.route("**/v1/shares/**", (route) => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto("/example")
+  await expect(page.getByRole("heading", { name: "Example document" })).toBeVisible()
+  for (const viewport of readerViewports) {
+    await page.setViewportSize(viewport)
+    await expectReaderLayout(page)
+  }
+  const example = await readFile(new URL("../src/pages/example.md", import.meta.url), "utf8")
+  await expectMarkdownDownload(page, "morsel-example.md", example)
+  expect(requests).toEqual([])
 })

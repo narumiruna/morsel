@@ -8,11 +8,11 @@ Morsel is a small, self-hosted service for sharing Markdown and interactive HTML
 - As an admin, create one-use account invitation links in `/manage/invitations` and send them manually.
 - Connect native MCP clients with passkey-backed OAuth and explicit consent, or keep using API keys.
 - Create and revoke shares through REST or MCP, with optional expiration and view limits.
-- [Upload self-contained HTML](docs/usage.md#share-interactive-html) from **Shares** or send `format: "html"` via REST or MCP. Inline scripts run in a sandbox.
+- [Upload self-contained HTML](docs/usage.md#share-interactive-html) from **Shares** or send `format: "html"` via REST or MCP. HTML fills the viewport. Select the movable **HTML tools** button for navigation and document actions. Inline scripts run in a sandbox.
 - Render GitHub Flavored Markdown with syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts.
-- View Markdown files from GitHub Gists without storing them in Morsel.
+- Use one header for navigation and Markdown actions. Switch GitHub Gist files below the header without storing them in Morsel.
 - Opt in to Open Graph previews or Telegram Instant View articles.
-- Use a sanitized viewer with light, dark, Sepia, Sage, and Midnight themes.
+- Start with Modern minimal or choose a [site theme](docs/viewer.md#settings) in Settings. Existing theme choices are preserved.
 
 ## Quick start
 
