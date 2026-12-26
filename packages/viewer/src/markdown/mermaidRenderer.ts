@@ -1,9 +1,8 @@
 import { handDrawnLoader } from "@mermaid-js/plugin-hand-drawn/loader"
 import { type DiagramTheme, getMermaidFlowchartTheme } from "@narumitw/diagram-viewer"
 import DOMPurify from "dompurify"
-import mermaid from "mermaid"
+import mermaid, { type InitializeConfig } from "mermaid"
 import type { Appearance } from "../theme"
-import type { MermaidLook } from "./mermaidLook"
 
 export const maxMermaidBytes = 50 * 1024
 
@@ -76,7 +75,6 @@ const emphasisLabels = `
 export function renderMermaid(
   source: string,
   appearance: Appearance,
-  look?: MermaidLook,
   diagramTheme?: DiagramTheme,
 ): Promise<string> {
   return enqueue(async () => {
@@ -86,33 +84,31 @@ export function renderMermaid(
     }
     const id = `morsel-mermaid-${++nextDiagramID}`
     try {
-      mermaid.initialize({
+      const config: InitializeConfig & { handDrawn: boolean } = {
         startOnLoad: false,
         securityLevel: "strict",
         suppressErrorRendering: true,
         maxTextSize: maxMermaidBytes,
         theme: appearance === "dark" ? "dark" : "default",
         imageLabels: false,
-        ...(look && {
-          handDrawn: look === "handDrawn",
-          // Reader preferences override source directives without weakening the default security rules.
-          secure: ["handDrawn"],
-        }),
-      })
-      const plain = !look && (await usesPlainSourceStyle(source))
-      const secure = plain ? { secure: ["handDrawn"] } : undefined
+        handDrawn: diagramTheme === "reading",
+      }
+      mermaid.initialize(config)
+      const plainStyle = (await usesPlainSourceStyle(source))
+        ? { handDrawn: false, secure: ["handDrawn"] }
+        : undefined
       if (diagramTheme && /^flowchart(?:-v2|-elk)?$/.test(mermaid.detectType(source))) {
         // Mermaid 13 ignores themeCSS. Embed only the helper's trusted rules, not its look.
         const { theme, themeVariables, layout, flowchart, themeCSS } =
           getMermaidFlowchartTheme(diagramTheme).config
         const { svg } = await mermaid.render(id, source, {
-          config: { theme, themeVariables, layout, flowchart, ...secure },
+          config: { theme, themeVariables, layout, flowchart, ...plainStyle },
         })
         const style = `<style>#${id} { ${themeCSS} ${emphasisLabels} }</style>`
         return sanitizeMermaidSVG(svg.replace(/<\/svg>$/, () => `${style}</svg>`))
       }
-      const { svg } = secure
-        ? await mermaid.render(id, source, { config: secure })
+      const { svg } = plainStyle
+        ? await mermaid.render(id, source, { config: plainStyle })
         : await mermaid.render(id, source)
       return sanitizeMermaidSVG(svg)
     } finally {

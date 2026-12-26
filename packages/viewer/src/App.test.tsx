@@ -10,7 +10,6 @@ import { StrictMode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "./App"
 import { clearRequestCacheForTests } from "./api"
-import { MermaidLookProvider } from "./markdown/mermaidLook"
 import { ThemeProvider } from "./theme"
 
 vi.mock("mermaid", () => ({
@@ -36,9 +35,7 @@ const gist = "7dbaf8170c7292354678069a9acb061f"
 function renderApp(strict = false) {
   const app = (
     <ThemeProvider>
-      <MermaidLookProvider>
-        <App />
-      </MermaidLookProvider>
+      <App />
     </ThemeProvider>
   )
   return render(strict ? <StrictMode>{app}</StrictMode> : app)
@@ -469,7 +466,6 @@ describe("App", () => {
     expect(window.location.pathname).toBe("/settings")
     expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeInTheDocument()
     expect(screen.getByRole("combobox", { name: "Theme" })).toBeInTheDocument()
-    expect(screen.getByRole("combobox", { name: "Mermaid style" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/v1/account")
@@ -501,10 +497,7 @@ describe("App", () => {
       const user = userEvent.setup()
       await user.click(screen.getByRole("combobox", { name: "Theme" }))
       await user.click(screen.getByRole("option", { name: "Sepia" }))
-      await user.click(screen.getByRole("combobox", { name: "Mermaid style" }))
-      await user.click(screen.getByRole("option", { name: "Hand-drawn" }))
       expect(localStorage.getItem("morsel-theme")).toBe("sepia")
-      expect(localStorage.getItem("morsel-mermaid-look")).toBe("handDrawn")
       expect(window.location.pathname).toBe("/settings")
       expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument()
       expect(screen.queryByRole("link", { name: "Invitations" })).not.toBeInTheDocument()

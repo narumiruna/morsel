@@ -9,7 +9,6 @@ import {
   useDiagramTheme,
 } from "../theme"
 import { DiagramViewer } from "./DiagramViewer"
-import { useMermaidLook } from "./mermaidLook"
 import { maxMermaidBytes, renderMermaid } from "./mermaidRenderer"
 import { useDiagramVisibility } from "./useDiagramVisibility"
 
@@ -51,7 +50,6 @@ function DiagramError({
 export function MermaidDiagram({ source, index }: { source: string; index: number }) {
   const appearance = useAppearance()
   const theme = useDiagramTheme()
-  const { look } = useMermaidLook()
   const [result, setResult] = useState<{
     appearance: Appearance
     theme: FixedThemeMode
@@ -73,7 +71,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     let active = true
     setRendering(true)
     setError("")
-    void renderMermaid(source, appearance, look, diagramThemeFor(theme)).then(
+    void renderMermaid(source, appearance, diagramThemeFor(theme)).then(
       (svg) => {
         if (!active) return
         setResult({ appearance, theme, source, svg })
@@ -88,7 +86,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     return () => {
       active = false
     }
-  }, [appearance, eligible, look, retry, source, theme, withinLimits])
+  }, [appearance, eligible, retry, source, theme, withinLimits])
 
   if (index >= maxMermaidDiagrams) {
     return (

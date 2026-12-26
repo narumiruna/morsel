@@ -360,12 +360,10 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
     await expect(themeRoot).toHaveAttribute("data-theme-mode", mode)
     const expected = legacyColor ?? (await panelColor(themeRoot))
     expect(expected).not.toBe("")
-    for (const selector of [theme, page.getByRole("combobox", { name: "Mermaid style" })]) {
-      await selector.click()
-      await expect(portal).toBeVisible()
-      await expect.poll(() => panelColor(portal)).toBe(expected)
-      await page.keyboard.press("Escape")
-    }
+    await theme.click()
+    await expect(portal).toBeVisible()
+    await expect.poll(() => panelColor(portal)).toBe(expected)
+    await page.keyboard.press("Escape")
 
     await page.goBack()
     await expect(page.getByRole("heading", { name: "First document" })).toBeVisible()

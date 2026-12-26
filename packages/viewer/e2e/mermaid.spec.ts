@@ -41,11 +41,11 @@ async function mockShare(page: Page, markdown = content) {
   )
 }
 
-async function setPreference(page: Page, name: "Theme" | "Mermaid style", value: string) {
+async function setTheme(page: Page, value: string) {
   const documentURL = page.url()
   await page.getByRole("link", { name: "Settings", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  const preference = page.getByRole("combobox", { name, exact: true })
+  const preference = page.getByRole("combobox", { name: "Theme", exact: true })
   await preference.click()
   await page.getByRole("option", { name: value, exact: true }).click()
   await expect(preference).toHaveText(value)
@@ -110,7 +110,7 @@ test("fits, navigates, rerenders by theme, exports PNG, and stays local", async 
 
   const diagramSvg = card.locator(".mermaid-diagram > svg")
   const lightSvg = await diagramSvg.evaluate((element) => element.outerHTML)
-  await setPreference(page, "Theme", "Dark")
+  await setTheme(page, "Dark")
   await expect(page.locator('[data-appearance="dark"]')).toBeVisible()
   await expect.poll(() => diagramSvg.evaluate((element) => element.outerHTML)).not.toBe(lightSvg)
   await expect(card.locator("script, foreignObject, [onload], a[href]")).toHaveCount(0)
@@ -135,8 +135,9 @@ for (const [theme, fill, radius] of [
   ["gallery", "rgb(153, 69, 39)", "1px"],
   ["reading", "rgb(217, 237, 224)", "30px"],
 ] as const) {
-  test(`themes only flowcharts and preserves explicit colors in ${theme}`, async ({ page }) => {
-    const source = `graph LR
+  test(`themes Classic flowcharts and preserves explicit colors in ${theme}`, async ({ page }) => {
+    const source = `%%{init: {"look":"classic"}}%%
+graph LR
   A --> B --> C --> D --> E
   class B,C,D,E ndv-emphasis
   style E fill:#ffffff
@@ -233,15 +234,14 @@ test("exports self-contained SVG and matching PNG paper for diagrams and charts"
   }
 })
 
-test("remembers style changes and overrides source settings without changing source", async ({
-  page,
-}) => {
+test("uses the theme only for diagrams without an authored look", async ({ page }) => {
   const sources = [
     "---\nconfig:\n  flowchart:\n    look: handDrawn\n---\nflowchart LR\nA-->B\nclass B ndv-emphasis",
     '%%{init: {"handDrawn":false,"look":"classic","flowchart":{"look":"classic"}}}%%\nflowchart LR\nC-->D',
   ] as const
   const diagrams = sources.map((source) => `\`\`\`mermaid\n${source}\n\`\`\``).join("\n\n")
   await mockShare(page, `${diagrams}\n\n${spacer}\n\n\`\`\`mermaid\nflowchart LR\nE-->F\n\`\`\``)
+  await page.addInitScript(() => localStorage.setItem("morsel-mermaid-look", "classic"))
   await page.goto(`#/s/${token}`)
   const cards = page.locator(".diagram-card")
   const first = cards.first()
@@ -252,53 +252,38 @@ test("remembers style changes and overrides source settings without changing sou
   await expect(first.locator(".ndv-emphasis text")).toHaveCSS("font-weight", "700")
   await expect(second.locator(".node > rect")).toHaveCount(2)
 
-  await setPreference(page, "Mermaid style", "Classic")
-  for (const card of [first, second]) {
-    await expect(card).toHaveAttribute("aria-busy", "false")
-    await expect(card.locator(".node > rect")).toHaveCount(2)
-  }
-  expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBe("classic")
-  await page.reload()
-  await expect(first).toHaveAttribute("aria-busy", "false")
-  await expect(first.locator(".node > rect")).toHaveCount(2)
-
-  await setPreference(page, "Mermaid style", "Hand-drawn")
-  for (const card of [first, second]) {
-    await expect(card).toHaveAttribute("aria-busy", "false")
-    await expect(card.locator(".node:has(path)")).toHaveCount(2)
-  }
-
-  await setPreference(page, "Theme", "Dark")
-  await expect(page.locator('[data-appearance="dark"]')).toBeVisible()
-  await expect(first).toHaveAttribute("aria-busy", "false")
+  await setTheme(page, "Soft reading")
   await expect(first.locator(".node:has(path)")).toHaveCount(2)
+  await expect(second.locator(".node > rect")).toHaveCount(2)
   await page.reload()
   await expect(first.locator(".node:has(path)")).toHaveCount(2)
-  await expect(second.locator(".node:has(path)")).toHaveCount(2)
-
-  const svgPromise = page.waitForEvent("download")
-  await first.getByRole("button", { name: "Download SVG" }).click()
-  const svg = await svgPromise
-  const svgPath = await svg.path()
-  if (!svgPath) throw new Error("SVG download missing")
-  const outline = await first.locator(".node path").first().getAttribute("d")
-  if (!outline) throw new Error("Hand-drawn outline missing")
-  expect(await readFile(svgPath, "utf8")).toContain(outline)
-  const pngPromise = page.waitForEvent("download")
-  await first.getByRole("button", { name: "Download PNG" }).click()
-  const png = await pngPromise
-  const pngPath = await png.path()
-  if (!pngPath) throw new Error("PNG download missing")
-  expect([...(await readFile(pngPath)).subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+  await expect(second.locator(".node > rect")).toHaveCount(2)
 
   await first.getByRole("button", { name: "Show source" }).click()
   await expect(first.locator("pre > code")).toHaveText(sources[0])
   await first.getByRole("button", { name: "Show diagram" }).click()
   await page.getByLabel("Waiting to render Mermaid diagram").scrollIntoViewIfNeeded()
   await expect(cards).toHaveCount(3)
-  await expect(cards.last().locator(".node:has(path)")).toHaveCount(2)
-  await setPreference(page, "Mermaid style", "Source style")
-  await expect(second).toHaveAttribute("aria-busy", "false")
+  const unstyled = cards.last()
+  await expect(unstyled.locator(".node:has(path)")).toHaveCount(2)
+
+  const svgPromise = page.waitForEvent("download")
+  await unstyled.getByRole("button", { name: "Download SVG" }).click()
+  const svg = await svgPromise
+  const svgPath = await svg.path()
+  if (!svgPath) throw new Error("SVG download missing")
+  const outline = await unstyled.locator(".node path").first().getAttribute("d")
+  if (!outline) throw new Error("Hand-drawn outline missing")
+  expect(await readFile(svgPath, "utf8")).toContain(outline)
+  const pngPromise = page.waitForEvent("download")
+  await unstyled.getByRole("button", { name: "Download PNG" }).click()
+  const png = await pngPromise
+  const pngPath = await png.path()
+  if (!pngPath) throw new Error("PNG download missing")
+  expect([...(await readFile(pngPath)).subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+
+  await setTheme(page, "Dark")
+  await expect(page.locator('[data-appearance="dark"]')).toBeVisible()
   await page.getByText(/^Paragraph 119:/).scrollIntoViewIfNeeded()
   await expect(cards).toHaveCount(3)
   for (const card of [first, second, cards.last()]) {
@@ -307,12 +292,9 @@ test("remembers style changes and overrides source settings without changing sou
   await expect(first.locator(".node:has(path)")).toHaveCount(2)
   await expect(second.locator(".node > rect")).toHaveCount(2)
   await expect(cards.last().locator(".node > rect")).toHaveCount(2)
-  expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
 })
 
-test("Source style honors legacy Classic directives and diagram-specific overrides", async ({
-  page,
-}) => {
+test("honors legacy Classic directives and diagram-specific overrides", async ({ page }) => {
   const sources = [
     '---\nconfig:\n  look: handDrawn\n---\n%%{init: {"look":"classic"}}%%',
     '---\nconfig:\n  flowchart:\n    look: handDrawn\n---\n%%{init: {"flowchart":{"look":"classic"}}}%%',
@@ -355,7 +337,7 @@ for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`#/s/${token}`)
     for (const appearance of ["Light", "Dark"] as const) {
-      await setPreference(page, "Theme", appearance)
+      await setTheme(page, appearance)
       await expect(page.locator(`[data-appearance="${appearance.toLowerCase()}"]`)).toBeVisible()
       await page.getByText(/^Paragraph 119:/).scrollIntoViewIfNeeded()
       await expect(page.locator(".diagram-card")).toHaveCount(2)
