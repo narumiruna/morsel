@@ -6,13 +6,14 @@ import {
   Link2Icon,
   OpenInNewWindowIcon,
 } from "@radix-ui/react-icons"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ActionButton } from "./ActionButton"
 
-async function copyText(value: string): Promise<void> {
+async function copyText(value: string, isCurrent: () => boolean): Promise<void> {
   try {
     await navigator.clipboard.writeText(value)
   } catch {
+    if (!isCurrent()) return
     const previous = document.activeElement
     const input = document.createElement("textarea")
     input.value = value
@@ -71,20 +72,31 @@ export function DocumentActions({
   const [feedback, setFeedback] = useState("")
   const latest = useRef(0)
 
+  useLayoutEffect(
+    () => () => {
+      latest.current++
+    },
+    [],
+  )
+
   useEffect(() => {
     if (!feedback) return
     const timeout = window.setTimeout(() => setFeedback(""), 3000)
     return () => window.clearTimeout(timeout)
   }, [feedback])
 
-  const perform = async (message: string, action: () => void | Promise<void>) => {
+  const perform = async (
+    message: string,
+    action: (isCurrent: () => boolean) => void | Promise<void>,
+  ) => {
     const id = ++latest.current
+    const isCurrent = () => id === latest.current
     setFeedback("")
     try {
-      await action()
-      if (id === latest.current) setFeedback(message)
+      await action(isCurrent)
+      if (isCurrent()) setFeedback(message)
     } catch {
-      if (id === latest.current) setFeedback("Action failed")
+      if (isCurrent()) setFeedback("Action failed")
     }
   }
 
@@ -102,7 +114,9 @@ export function DocumentActions({
         <ActionButton
           label={`Copy ${language}`}
           {...button}
-          onClick={() => void perform(`${language} copied`, () => copyText(content))}
+          onClick={() =>
+            void perform(`${language} copied`, (isCurrent) => copyText(content, isCurrent))
+          }
         >
           <ClipboardCopyIcon />
           {html && "Copy HTML"}
@@ -120,7 +134,9 @@ export function DocumentActions({
         <ActionButton
           label="Copy URL"
           {...button}
-          onClick={() => void perform("URL copied", () => copyText(window.location.href))}
+          onClick={() =>
+            void perform("URL copied", (isCurrent) => copyText(window.location.href, isCurrent))
+          }
         >
           <Link2Icon />
           {html && "Copy URL"}

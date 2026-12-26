@@ -43,6 +43,7 @@
   padding: var(--space-3);
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 6px;
   overflow-wrap: anywhere;
   border: 1px solid var(--gray-a5);
   border-radius: var(--radius-5);

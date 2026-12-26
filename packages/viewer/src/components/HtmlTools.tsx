@@ -24,11 +24,25 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function placePanel(trigger: HTMLElement, panel: HTMLElement) {
-  const { left, right, top, height } = trigger.getBoundingClientRect()
-  const x = left > window.innerWidth - right ? left - panel.offsetWidth - 8 : right + 8
-  const y = top + (height - panel.offsetHeight) / 2
-  panel.style.left = `${clamp(x, 8, window.innerWidth - panel.offsetWidth - 8)}px`
-  panel.style.top = `${clamp(y, 8, window.innerHeight - panel.offsetHeight - 8)}px`
+  const { left, right, top, bottom, width, height } = trigger.getBoundingClientRect()
+  const gap = 8
+  const spaceRight = window.innerWidth - right
+  const spaceBelow = window.innerHeight - bottom
+  const panelWidth = panel.offsetWidth
+  if (Math.max(left, spaceRight) >= panelWidth + 2 * gap) {
+    panel.style.maxBlockSize = ""
+    const x = left > spaceRight ? left - panelWidth - gap : right + gap
+    const y = top + (height - panel.offsetHeight) / 2
+    panel.style.left = `${x}px`
+    panel.style.top = `${clamp(y, gap, window.innerHeight - panel.offsetHeight - gap)}px`
+  } else {
+    // A centered trigger on a phone needs the list above or below it, not over it.
+    panel.style.maxBlockSize = `${Math.max(top, spaceBelow) - 2 * gap}px`
+    const x = left + (width - panelWidth) / 2
+    const y = top > spaceBelow ? top - panel.offsetHeight - gap : bottom + gap
+    panel.style.left = `${clamp(x, gap, window.innerWidth - panelWidth - gap)}px`
+    panel.style.top = `${y}px`
+  }
 }
 
 type Drag = { id: number; x: number; y: number; left: number; top: number }
@@ -94,7 +108,10 @@ export function HtmlTools({
     if (!open || !button || !tools) return
     tools.showModal()
     tools.scrollTop = 0
-    const place = () => placePanel(button, tools)
+    const place = () => {
+      placePanel(button, tools)
+      tools.querySelector(":focus")?.scrollIntoView({ block: "nearest" })
+    }
     place()
     const observer = new ResizeObserver(place)
     observer.observe(tools)

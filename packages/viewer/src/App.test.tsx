@@ -199,10 +199,10 @@ describe("App", () => {
     expect(screen.getByRole("banner")).not.toContainElement(fileSelector)
     expect(screen.getByText("2 files")).toBeInTheDocument()
     const copy = vi.spyOn(navigator.clipboard, "writeText")
-    let finishCopy!: () => void
+    let failCopy!: () => void
     copy.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        finishCopy = resolve
+      new Promise<void>((_, reject) => {
+        failCopy = () => reject(new Error("denied"))
       }),
     )
     await user.click(screen.getByRole("button", { name: "Copy Markdown" }))
@@ -213,11 +213,30 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "Chart" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Introduction" })).not.toBeInTheDocument()
     expect(fileSelector).toHaveTextContent("02-chart.md")
-    await act(async () => finishCopy())
+    await act(async () => failCopy())
+    expect(document.execCommand).not.toHaveBeenCalled()
     expect(screen.getByRole("status")).toBeEmptyDOMElement()
     expect(await axe.run(container).then((result) => result.violations)).toEqual([])
     await user.click(screen.getByRole("button", { name: "Show raw Markdown" }))
     expect(container.querySelector(".raw-markdown")).toHaveTextContent("# Chart")
+  })
+
+  it("does not fall back to copying stale source after copying the URL", async () => {
+    window.history.replaceState({}, "", "/example")
+    const user = userEvent.setup()
+    let failCopy!: () => void
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        failCopy = () => reject(new Error("denied"))
+      }),
+    )
+    renderApp()
+    await user.click(await screen.findByRole("button", { name: "Copy Markdown" }))
+    await user.click(screen.getByRole("button", { name: "Copy URL" }))
+    expect(write).toHaveBeenLastCalledWith(window.location.href)
+    await act(async () => failCopy())
+    expect(document.execCommand).not.toHaveBeenCalled()
+    expect(screen.getByRole("status")).toHaveTextContent("URL copied")
   })
 
   it("fetches exactly once in StrictMode and actions do not refetch", async () => {

@@ -210,6 +210,41 @@ test("drag, keyboard movement and resize preserve the running document", async (
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
+  test("keeps the panel adjacent when a touch drag leaves no room on either side", async ({
+    page,
+  }) => {
+    const { trigger, panel } = await mockFinalView(page)
+    await page.goto(`/s/${token}`)
+    const touch = await page.context().newCDPSession(page)
+    for (const y of [430, 230]) {
+      const start = await bounds(trigger)
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: start.x + 22, y: start.y + 22 }],
+      })
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: 195, y }],
+      })
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await expect(panel).toBeHidden()
+      const button = await bounds(trigger)
+      expect(button.left).toBeCloseTo(173, 0)
+      await trigger.press("Enter")
+      await expect(panel).toBeInViewport({ ratio: 1 })
+      const box = await bounds(panel)
+      expect(box.bottom <= button.top || box.top >= button.bottom).toBe(true)
+      const raw = panel.getByRole("button", { name: "Show raw HTML" })
+      await expect(raw).toBeFocused()
+      await page.setViewportSize({ width: 568, height: 320 })
+      await expect(raw).toBeInViewport({ ratio: 1 })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.keyboard.press("Escape")
+      await expect(trigger).toBeFocused()
+    }
+    await touch.detach()
+  })
+
   test("tap to change sides and rotate without clipping tools", async ({ page }) => {
     const { trigger, panel, wrapper } = await mockFinalView(page)
     await page.goto(`/s/${token}`)
