@@ -12,7 +12,7 @@ Morsel is a small, self-hosted service for sharing Markdown and interactive HTML
 - Render GitHub Flavored Markdown with syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts.
 - Use one header for navigation and Markdown actions. Switch GitHub Gist files below the header without storing them in Morsel.
 - Opt in to Open Graph previews or Telegram Instant View articles.
-- Start with Modern minimal or choose a [site theme](docs/viewer.md#settings) in Settings. Existing theme choices are preserved.
+- Choose [Minimal, Drafting, Gallery, or Reading](docs/viewer.md#settings) in Settings. Each theme can follow your device or stay light or dark.
 
 ## Quick start
 

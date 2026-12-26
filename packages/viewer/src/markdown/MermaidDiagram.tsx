@@ -1,13 +1,8 @@
 import { ExclamationTriangleIcon, ReloadIcon } from "@radix-ui/react-icons"
 import { Button, Callout } from "@radix-ui/themes"
 import { useEffect, useState } from "react"
-import {
-  type Appearance,
-  diagramThemeFor,
-  type FixedThemeMode,
-  useAppearance,
-  useDiagramTheme,
-} from "../theme"
+import { useAppearance, useDiagramTheme } from "../theme"
+import type { Appearance, ReaderTheme } from "../themePalette"
 import { DiagramViewer } from "./DiagramViewer"
 import { maxMermaidBytes, renderMermaid } from "./mermaidRenderer"
 import { useDiagramVisibility } from "./useDiagramVisibility"
@@ -52,7 +47,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
   const theme = useDiagramTheme()
   const [result, setResult] = useState<{
     appearance: Appearance
-    theme: FixedThemeMode
+    theme: ReaderTheme
     source: string
     svg: string
   }>()
@@ -71,7 +66,7 @@ export function MermaidDiagram({ source, index }: { source: string; index: numbe
     let active = true
     setRendering(true)
     setError("")
-    void renderMermaid(source, appearance, diagramThemeFor(theme)).then(
+    void renderMermaid(source, appearance, theme).then(
       (svg) => {
         if (!active) return
         setResult({ appearance, theme, source, svg })

@@ -2,7 +2,7 @@ import type { Loader } from "vega"
 import type { Result } from "vega-embed"
 import { parseExpression } from "vega-expression"
 import type { TopLevelSpec } from "vega-lite"
-import type { Appearance } from "../theme"
+import type { Appearance } from "../themePalette"
 
 export const maxVegaLiteBytes = 50 * 1024
 

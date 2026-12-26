@@ -39,7 +39,7 @@ describe("Mermaid renderer", () => {
       imageLabels: false,
       securityLevel: "strict",
       theme: "default",
-      handDrawn: true,
+      handDrawn: false,
     })
     expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("secure")
     expect(mermaidMock.initialize.mock.calls[1]?.[0]).toMatchObject({
@@ -48,7 +48,7 @@ describe("Mermaid renderer", () => {
     })
   })
 
-  it("honors legacy Classic in Soft reading outside flowcharts", async () => {
+  it("honors legacy Classic in Reading outside flowcharts", async () => {
     const source = "---\nconfig:\n  look: classic\n---\nsequenceDiagram\nAlice->>Bob: Hi"
     mermaidMock.render.mockResolvedValueOnce({ svg: "<svg><text>safe</text></svg>" })
     mermaidMock.parse.mockResolvedValueOnce({
@@ -57,7 +57,7 @@ describe("Mermaid renderer", () => {
     })
     await renderMermaid(source, "light", "reading")
     expect(mermaidMock.render).toHaveBeenCalledWith(expect.any(String), source, {
-      config: { handDrawn: false, secure: ["handDrawn"] },
+      config: expect.objectContaining({ handDrawn: false, secure: ["handDrawn"] }),
     })
   })
 

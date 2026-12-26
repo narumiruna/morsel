@@ -14,6 +14,13 @@
   padding: 1.5rem 2rem;
 }
 
+.appearance-controls {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
 .theme-control {
   min-inline-size: 0;
   margin: 0;
@@ -40,6 +47,49 @@
   letter-spacing: normal;
 }
 
+.mode-options {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--theme-code-background);
+  border-radius: var(--radius-2);
+}
+
+.mode-option {
+  position: relative;
+  display: grid;
+  place-content: center;
+  flex: 1;
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2);
+  font-size: var(--font-size-2);
+  cursor: pointer;
+}
+
+.mode-option:has(:checked) {
+  color: var(--accent-contrast);
+  background: var(--accent-9);
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .mode-option:has(:checked),
+  .theme-option:has(:checked) {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+}
+
+.theme-option small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--gray-11);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .theme-options {
   display: grid;
   gap: 0.125rem;
@@ -60,7 +110,7 @@
   cursor: pointer;
 }
 
-.theme-option input {
+:is(.theme-option, .mode-option) input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -87,12 +137,21 @@
   visibility: visible;
 }
 
+.mode-option:has(:focus-visible) {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 2px;
+}
+
 .theme-option:has(:focus-visible) {
   outline: 3px solid var(--theme-focus);
   outline-offset: -3px;
 }
 
 @media (hover: hover) {
+  .mode-option:not(:has(:checked)):hover {
+    border-color: var(--accent-12);
+  }
+
   .theme-option:hover {
     background: var(--theme-code-background);
   }
@@ -108,48 +167,8 @@
   height: 1.625rem;
   border: 1px solid var(--gray-11);
   border-inline-start: 4px solid var(--accent-11);
-  border-radius: 4px;
-  background: var(--color-background);
-  color: var(--gray-12);
+  border-radius: var(--radius-2);
   font: var(--heading-weight) 0.9rem / 1 var(--heading-font-family);
-}
-
-.theme-swatch:not([data-swatch="system"])::before {
-  content: "Aa";
-}
-
-.theme-swatch[data-swatch="system"] {
-  border-inline-start: 1px solid var(--gray-11);
-  background: linear-gradient(110deg, white 50%, #182433 50%);
-}
-
-.theme-swatch:is([data-swatch="light"], [data-swatch="sepia"], [data-swatch="sage"]) {
-  --gray-12: #21201c;
-  --gray-11: #62615b;
-  --accent-11: #a14200;
-}
-
-.theme-swatch[data-swatch="light"] {
-  --color-background: white;
-}
-
-.theme-swatch[data-swatch="sepia"] {
-  --accent-11: #81430b;
-}
-
-.theme-swatch[data-swatch="sage"] {
-  --accent-11: #176651;
-}
-
-.theme-swatch:is([data-swatch="dark"], [data-swatch="midnight"]) {
-  --gray-12: #eeeeec;
-  --gray-11: #b5b3ad;
-  --accent-11: #4ccce6;
-}
-
-.theme-swatch[data-swatch="dark"] {
-  --color-background: #111110;
-  --accent-11: #ff8b3e;
 }
 
 .theme-preview {
@@ -256,11 +275,8 @@
   }
 
   .theme-swatch {
-    width: 0.625rem;
-  }
-
-  .theme-swatch::before {
-    display: none;
+    width: 1.4rem;
+    font-size: 0.75rem;
   }
 
   .theme-check {

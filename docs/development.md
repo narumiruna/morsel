@@ -287,7 +287,7 @@ Clipboard tests prove guards before invocation and rejection of obsolete acknowl
 The focused component tests cover URL validation, exact-one public reads after submission, separate management sections, cancellation, one-time-key replacement protection and focus, confirmations, list-only retries, retained share controls, and search races. The browser suite adds:
 
 - 1280×800 list density with at least five visible ordinary rows. At 375×800, the first share begins within the first 450px. Preview overflow checks also cover 320px.
-- Light, dark, Sepia, Sage, Midnight, and system palette checks on homepage and share management.
+- Light and dark checks for all four themes on the homepage and in share management. Settings tests also cover device changes in System mode and legacy preferences.
 - Browser axe WCAG A/AA checks, native form-boundary contrast of at least 3:1, and visible keyboard focus rings of at least 3:1.
 - Bounded preview dialogs with keyboard focus containment, list-position restoration, and Escape handling for nested expanded charts.
 - Dedicated login, setup, invitation, and recovery routes; safe return destinations; loading, retry, session expiry, and history navigation.

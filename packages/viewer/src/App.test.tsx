@@ -495,8 +495,10 @@ describe("App", () => {
       renderApp()
       expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
       const user = userEvent.setup()
-      await user.click(screen.getByRole("radio", { name: "Sepia" }))
-      expect(localStorage.getItem("morsel-theme")).toBe("sepia")
+      await user.click(screen.getByRole("radio", { name: "Gallery" }))
+      expect(localStorage.getItem("morsel-theme")).toBe(
+        JSON.stringify({ theme: "gallery", mode: "system" }),
+      )
       expect(window.location.pathname).toBe("/settings")
       expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument()
       expect(screen.queryByRole("link", { name: "Invitations" })).not.toBeInTheDocument()
@@ -688,7 +690,7 @@ describe("App", () => {
       throw new DOMException("denied", "SecurityError")
     })
     const { container } = renderApp()
-    expect(container.querySelector('[data-theme-mode="minimal"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-diagram-theme="minimal"]')).toBeInTheDocument()
 
     const user = userEvent.setup()
     await user.click(screen.getByRole("link", { name: "Settings" }))

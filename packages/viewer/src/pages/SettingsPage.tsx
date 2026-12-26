@@ -24,8 +24,8 @@ export function SettingsPage({
         <ThemePreview />
       </Card>
       <Text as="p" size="2" color="gray" id="theme-description">
-        Changes apply immediately and are saved in this browser only. System follows your device’s
-        light or dark mode.
+        System follows your device’s light or dark mode without changing your theme. Changes apply
+        immediately and are saved only in this browser.
       </Text>
     </section>
   )

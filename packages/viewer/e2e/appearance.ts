@@ -1,28 +1,33 @@
 import { expect, type Page } from "@playwright/test"
 import axe from "axe-core"
 
-export const appearances = [
-  "minimal",
-  "drafting",
-  "gallery",
-  "reading",
-  "light",
-  "sepia",
-  "sage",
-  "dark",
-  "midnight",
-  "system-light",
-  "system-dark",
+export const palettes = [
+  ["Minimal", "Light", "rgb(255, 255, 255)", "rgb(40, 85, 217)", /Inter/],
+  ["Minimal", "Dark", "rgb(22, 27, 34)", "rgb(152, 188, 255)", /Inter/],
+  ["Drafting", "Light", "rgb(252, 253, 255)", "rgb(7, 95, 186)", /monospace/],
+  ["Drafting", "Dark", "rgb(16, 30, 47)", "rgb(134, 198, 255)", /monospace/],
+  ["Gallery", "Light", "rgb(252, 250, 245)", "rgb(148, 61, 32)", /Georgia/],
+  ["Gallery", "Dark", "rgb(33, 27, 24)", "rgb(242, 173, 133)", /Georgia/],
+  ["Reading", "Light", "rgb(246, 249, 244)", "rgb(39, 100, 72)", /^Arial/],
+  ["Reading", "Dark", "rgb(20, 36, 30)", "rgb(152, 220, 178)", /^Arial/],
 ] as const
 
+export const appearances = palettes.map(([theme, mode]) => `${theme}-${mode}` as const)
+
 export async function useAppearance(page: Page, appearance: (typeof appearances)[number]) {
-  await page.emulateMedia({ colorScheme: appearance === "system-dark" ? "dark" : "light" })
-  await page.addInitScript(
-    (mode) => {
-      if (window === window.top) localStorage.setItem("morsel-theme", mode)
-    },
-    appearance.startsWith("system-") ? "system" : appearance,
-  )
+  const [theme, mode] = appearance.toLowerCase().split("-")
+  // A fixed mode must override the device preference.
+  await page.emulateMedia({ colorScheme: mode === "light" ? "dark" : "light" })
+  await page.addInitScript((value) => {
+    if (window === window.top) localStorage.setItem("morsel-theme", value)
+  }, JSON.stringify({ theme, mode }))
+}
+
+export async function expectAppearance(page: Page, theme: string, mode: string, resolved = mode) {
+  const root = page.locator(".morsel-theme")
+  await expect(root).toHaveAttribute("data-diagram-theme", theme)
+  await expect(root).toHaveAttribute("data-theme-mode", mode)
+  await expect(root).toHaveAttribute("data-appearance", resolved)
 }
 
 export async function checkControlContrast(page: Page) {

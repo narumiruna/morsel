@@ -1,12 +1,12 @@
-import { getMermaidFlowchartTheme, DiagramViewer as Viewer } from "@narumitw/diagram-viewer"
+import { DiagramViewer as Viewer } from "@narumitw/diagram-viewer"
 import "@narumitw/diagram-viewer/styles.css"
-import type { RefObject } from "react"
-import { type Appearance, diagramThemeFor, type FixedThemeMode } from "../theme"
+import type { CSSProperties, RefObject } from "react"
+import { type Appearance, palettes, type ReaderTheme } from "../themePalette"
 
 interface DiagramViewerProps {
   appearance: Appearance
   contentVersion?: Appearance
-  theme: FixedThemeMode
+  theme: ReaderTheme
   kind: "mermaid" | "vega-lite"
   ready?: boolean
   refreshing?: boolean
@@ -17,29 +17,32 @@ interface DiagramViewerProps {
   svg?: string
 }
 
-export function DiagramViewer({ appearance, kind, theme: mode, ...props }: DiagramViewerProps) {
-  const theme = diagramThemeFor(mode)
+export function DiagramViewer({ appearance, kind, theme, ...props }: DiagramViewerProps) {
+  // Use the last successful render, not a pending or failed theme change.
+  const colors = palettes[theme][appearance]
   const isChart = kind === "vega-lite"
   const graphicClassName = isChart ? "vega-lite-chart" : "mermaid-diagram"
-  const background = theme
-    ? getMermaidFlowchartTheme(theme).background
-    : appearance === "dark"
-      ? "#111113"
-      : "#ffffff"
+  const style = {
+    colorScheme: appearance,
+    "--ndv-background": colors.paper,
+    "--ndv-foreground": colors.ink,
+    "--ndv-border": colors.border,
+    "--ndv-control": colors.surface,
+    "--ndv-focus": colors.link,
+  } as CSSProperties
   return (
     <Viewer
       {...props}
       toolbar="classic"
       theme={theme}
-      background={background}
+      style={style}
+      background={colors.paper}
       filename={graphicClassName}
       graphicName={isChart ? "Vega-Lite chart" : "Mermaid diagram"}
       typeLabel={isChart ? "chart" : "diagram"}
       hostManaged={isChart}
       stageClassName={graphicClassName}
-      className={[isChart && "vega-lite-card", !theme && `diagram-legacy diagram-${mode}`]
-        .filter(Boolean)
-        .join(" ")}
+      className={isChart ? "vega-lite-card" : undefined}
     />
   )
 }
