@@ -275,12 +275,14 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
           <LoadingPage subject="account" />
         ) : (
           <div className={`account-page${section === "shares" ? " management-shell" : ""}`}>
-            <div className="management-title">
-              <Heading as="h1">{section === "shares" ? "Manage shares" : "Settings"}</Heading>
-              <Text as="span" size="2" className="management-identity">
-                Account: {account.display_name}
-              </Text>
-            </div>
+            {section !== "shares" && (
+              <div className="management-title">
+                <Heading as="h1">Settings</Heading>
+                <Text as="span" size="2" className="management-identity">
+                  Account: {account.display_name}
+                </Text>
+              </div>
+            )}
             {section === "security" && (
               <Text as="p" className="management-account-id">
                 Account ID: <code>{account.account_id}</code>
@@ -698,6 +700,7 @@ export function AccountPage({ section = "security" }: { section?: AccountSection
               )}
             {section !== "security" && (
               <Text as="p" size="1" className="management-account-id">
+                {section === "shares" && <span>Account: {account.display_name}</span>}
                 Account ID: <code>{account.account_id}</code>
               </Text>
             )}

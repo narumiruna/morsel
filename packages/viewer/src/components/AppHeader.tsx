@@ -32,6 +32,9 @@ export function AppHeader({
       id={children ? "document-title" : undefined}
     >
       <a className="app-brand" href="/" aria-label="Morsel home">
+        <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="currentColor" d="M2 7 10 3v21l-8 4zm10-4 8 5v21l-8-5zM22 8l8-5v21l-8 5z" />
+        </svg>
         Morsel
       </a>
       <nav aria-label="Main navigation">

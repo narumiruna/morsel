@@ -202,7 +202,8 @@ describe("App", () => {
         failCopy = () => reject(new Error("denied"))
       }),
     )
-    await user.click(screen.getByRole("button", { name: "Copy Markdown" }))
+    await user.click(screen.getByRole("button", { name: "More" }))
+    await user.click(screen.getByRole("menuitem", { name: "Copy Markdown" }))
     expect(copy).toHaveBeenCalledWith("# Introduction")
     await user.click(fileSelector)
     await user.click(screen.getByRole("option", { name: "02-chart.md" }))
@@ -228,12 +229,13 @@ describe("App", () => {
       }),
     )
     renderApp()
-    await user.click(await screen.findByRole("button", { name: "Copy Markdown" }))
-    await user.click(screen.getByRole("button", { name: "Copy URL" }))
+    await user.click(await screen.findByRole("button", { name: "More" }))
+    await user.click(screen.getByRole("menuitem", { name: "Copy Markdown" }))
+    await user.click(screen.getByRole("button", { name: "Copy link" }))
     expect(write).toHaveBeenLastCalledWith(window.location.href)
     await act(async () => failCopy())
     expect(document.execCommand).not.toHaveBeenCalled()
-    expect(screen.getByRole("status")).toHaveTextContent("URL copied")
+    expect(screen.getByRole("status")).toHaveTextContent("Link copied")
   })
 
   it("fetches exactly once in StrictMode and actions do not refetch", async () => {
@@ -267,11 +269,13 @@ describe("App", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"))
     await user.click(screen.getByRole("button", { name: "Show raw Markdown" }))
     expect(container.querySelector(".raw-markdown")).toHaveTextContent("# Hello Body")
-    await user.click(screen.getByRole("button", { name: "Copy Markdown" }))
+    await user.click(screen.getByRole("button", { name: "More" }))
+    await user.click(screen.getByRole("menuitem", { name: "Copy Markdown" }))
     await screen.findByText(/Markdown copied/)
     expect(document.execCommand).toHaveBeenCalledWith("copy")
-    await user.click(screen.getByRole("button", { name: "Copy URL" }))
-    await user.click(screen.getByRole("button", { name: "Download Markdown" }))
+    await user.click(screen.getByRole("button", { name: "Copy link" }))
+    await user.click(screen.getByRole("button", { name: "More" }))
+    await user.click(screen.getByRole("menuitem", { name: "Download Markdown" }))
     expect(anchorClick).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledOnce()
   })
@@ -292,10 +296,11 @@ describe("App", () => {
     renderApp()
     const reader = await screen.findByRole("main", { name: "morsel.md" })
     expect(reader).toHaveTextContent("Untitled")
-    const copy = screen.getByRole("button", { name: "Copy Markdown" })
-    await user.click(copy)
+    const more = screen.getByRole("button", { name: "More" })
+    await user.click(more)
+    await user.click(screen.getByRole("menuitem", { name: "Copy Markdown" }))
     expect(await screen.findByRole("status")).toHaveTextContent("Action failed")
-    expect(copy).toHaveFocus()
+    await waitFor(() => expect(more).toHaveFocus())
     expect(document.querySelector("textarea")).toBeNull()
   })
 
@@ -323,7 +328,8 @@ describe("App", () => {
 
     expect(screen.getByLabelText("Loading share")).toBeInTheDocument()
     expect(screen.getByRole("banner")).toHaveTextContent("Morsel")
-    expect(screen.queryByRole("button", { name: "Copy Markdown" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Copy Markdown" })).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "First document" })).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -347,7 +353,7 @@ describe("App", () => {
   })
 
   it.each([
-    ["/manage/shares", "Manage shares"],
+    ["/manage/shares", "Shares"],
     ["/manage/api-keys", "API keys"],
   ])(
     "keeps the requested %s section through login and ignores free-form return URLs",
@@ -546,7 +552,7 @@ describe("App", () => {
         "page",
       )
       await user.click(main().getByRole("link", { name: "Shares" }))
-      await screen.findByRole("heading", { name: "Manage shares" })
+      await screen.findByRole("heading", { name: "Shares" })
       expect(
         screen.queryByRole("navigation", { name: "Settings sections" }),
       ).not.toBeInTheDocument()

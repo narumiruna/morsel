@@ -1,5 +1,5 @@
 import { Button, Flex, Text } from "@radix-ui/themes"
-import { type FormEvent, useEffect, useRef, useState } from "react"
+import { type FormEvent, useEffect, useId, useRef, useState } from "react"
 import { useAccountSession } from "./AccountSession"
 import { AccountError, accountRequest, checkAccount } from "./accountApi"
 import type { ShareMutation } from "./ShareManagement"
@@ -14,6 +14,7 @@ export function HTMLUpload({
   onCreated: () => void
 }) {
   const { expectedAccount, expire } = useAccountSession()
+  const legendId = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const copyRequest = useRef<AbortController | null>(null)
   const [url, setURL] = useState("")
@@ -102,10 +103,10 @@ export function HTMLUpload({
   }
 
   return (
-    <details className="html-upload">
-      <summary>Upload HTML</summary>
-      <form onSubmit={submit}>
+    <>
+      <form aria-labelledby={legendId} onSubmit={submit}>
         <fieldset disabled={disabled}>
+          <legend id={legendId}>HTML share</legend>
           <label
             className="html-drop"
             onDragOver={(event) => event.preventDefault()}
@@ -156,7 +157,9 @@ export function HTMLUpload({
               />
             </label>
           </Flex>
-          <Button type="submit">Create HTML share</Button>
+          <Button highContrast type="submit">
+            Create HTML share
+          </Button>
         </fieldset>
       </form>
       <div role="status">{feedback}</div>
@@ -169,12 +172,13 @@ export function HTMLUpload({
           <Button
             type="button"
             variant="soft"
+            highContrast
             onClick={(event) => void copyLink(event.currentTarget)}
           >
             Copy HTML link
           </Button>
         </Flex>
       )}
-    </details>
+    </>
   )
 }

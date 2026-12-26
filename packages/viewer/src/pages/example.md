@@ -1,6 +1,12 @@
-# Example document
+# Field notes: Kyoto
 
-This small document is bundled with Morsel. It does not use an account, an external service, or a share view.
+A walking guide to the quiet side of the city.
+
+![Autumn in Kyoto](/kyoto.webp)
+
+## Along the river
+
+Meet by the bridge at **7 am**. Follow the Kamo River north before the cafés open.
 
 ## Reading Markdown
 
@@ -8,7 +14,7 @@ Morsel renders **headings**, lists, tables, and inline code such as `open_docume
 
 1. Read the rendered document.
 2. Select **Raw** to see its Markdown source.
-3. Copy or download the Markdown with the document controls.
+3. Select **More** to copy or download the Markdown.
 
 | Format | Example |
 | --- | --- |

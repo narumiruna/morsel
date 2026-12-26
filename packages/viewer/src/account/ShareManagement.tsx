@@ -1,15 +1,21 @@
-import { DotsHorizontalIcon } from "@radix-ui/react-icons"
+import {
+  DotsHorizontalIcon,
+  Link2Icon,
+  MagnifyingGlassIcon,
+  ReloadIcon,
+  UploadIcon,
+} from "@radix-ui/react-icons"
 import {
   Button,
-  Card,
   Dialog,
   DropdownMenu,
   Flex,
   Heading,
   IconButton,
   Text,
+  VisuallyHidden,
 } from "@radix-ui/themes"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { formatDate } from "../formatDate"
 import { MarkdownDocument } from "../markdown/MarkdownDocument"
 import { AccountError, accountErrorMessage, accountRequest } from "./accountApi"
@@ -59,7 +65,7 @@ const statuses: Record<ShareStatus, string> = {
   active: "Active",
   revoked: "Revoked",
   expired: "Expired",
-  view_limit_exhausted: "View limit exhausted",
+  view_limit_exhausted: "Limit reached",
 }
 
 export function ShareManagement({
@@ -79,6 +85,8 @@ export function ShareManagement({
 }) {
   const { expectedAccount } = useAccountSession()
   const { search, query, filter, order } = controls
+  const uploadId = useId()
+  const [uploadOpen, setUploadOpen] = useState(false)
   const [cursors, setCursors] = useState<string[]>([])
   const cursor = cursors.at(-1)
   const [page, setPage] = useState<SharePage | null>(null)
@@ -284,50 +292,44 @@ export function ShareManagement({
   const nextPageDisabled = paginationBusy || !page?.next_cursor
 
   return (
-    <Card asChild>
+    <div className="share-container">
       <section aria-labelledby="shares-heading" className="account-shares">
-        <Flex align="center" justify="between" gap="3" wrap="wrap" className="share-toolbar">
-          <Heading
-            as="h2"
-            size="5"
-            id="shares-heading"
-            className="share-section-heading"
-            tabIndex={-1}
-            ref={sharesHeading}
-          >
+        <Flex align="center" justify="between" gap="2" wrap="wrap">
+          <Heading as="h1" size="6" id="shares-heading" tabIndex={-1} ref={sharesHeading}>
             Shares
           </Heading>
-          <Button
-            variant="ghost"
-            color="gray"
-            size="2"
-            disabled={busy || revoking || listLoading}
-            onClick={refresh}
-          >
-            Refresh shares
-          </Button>
+          <Flex align="center" gap="2">
+            <IconButton
+              variant="ghost"
+              color="gray"
+              aria-label="Refresh shares"
+              title="Refresh shares"
+              disabled={busy || revoking || listLoading}
+              onClick={refresh}
+            >
+              <ReloadIcon width="18" height="18" />
+            </IconButton>
+            <Button
+              color="gray"
+              highContrast
+              aria-expanded={uploadOpen}
+              aria-controls={uploadId}
+              onClick={() => setUploadOpen(!uploadOpen)}
+            >
+              <UploadIcon /> Upload HTML
+            </Button>
+          </Flex>
         </Flex>
-        <HTMLUpload
-          disabled={busy || revoking || !canVerify}
-          mutate={mutate}
-          onCreated={resetPages}
-        />
-        <details className="share-help">
-          <summary>About share management</summary>
-          <p>Preview does not use a view.</p>
-          <p>Find all shares, including shares created before account setup or with any API key.</p>
-          <p>
-            Status and view counts are snapshots. Public reads and expiry can change availability.
-            Refresh to check again.
-          </p>
-          <p>
-            Copy link copies the saved public URL. Show link displays it below the row actions.
-            Older shares may show Link unavailable because their original URLs were not saved.
-            Existing public URLs are unchanged. A share ID is not a public link.
-          </p>
-        </details>
+        <div id={uploadId} className="html-upload" hidden={!uploadOpen}>
+          <HTMLUpload
+            disabled={busy || revoking || !canVerify}
+            mutate={mutate}
+            onCreated={resetPages}
+          />
+        </div>
         <form
           className="share-controls"
+          aria-label="Filter shares"
           onSubmit={(event) => {
             event.preventDefault()
             const normalized = Array.from(search.trim()).slice(0, 100).join("")
@@ -342,28 +344,23 @@ export function ShareManagement({
               <input
                 id="share-search"
                 type="search"
+                placeholder="Search by title"
+                enterKeyHint="search"
                 value={search}
                 disabled={busy || revoking}
                 onChange={(event) => onControlsChange({ ...controls, search: event.target.value })}
               />
-              <Button type="submit" highContrast disabled={busy || revoking}>
-                Search shares
-              </Button>
+              <IconButton
+                color="gray"
+                type="submit"
+                highContrast
+                disabled={busy || revoking}
+                title="Search shares"
+              >
+                <MagnifyingGlassIcon width="18" height="18" />
+                <VisuallyHidden>Search shares</VisuallyHidden>
+              </IconButton>
             </div>
-          </div>
-          <div className="share-select">
-            <label htmlFor="share-order">Share order</label>
-            <select
-              id="share-order"
-              value={order}
-              disabled={busy || revoking}
-              onChange={(event) => changeOrder(event.target.value as ShareOrder)}
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="most_views">Most views first</option>
-              <option value="least_views">Fewest views first</option>
-            </select>
           </div>
           <div className="share-select">
             <label htmlFor="share-status">Share status</label>
@@ -385,18 +382,46 @@ export function ShareManagement({
               ))}
             </select>
           </div>
+          <div className="share-select">
+            <label htmlFor="share-order">Share order</label>
+            <select
+              id="share-order"
+              value={order}
+              disabled={busy || revoking}
+              onChange={(event) => changeOrder(event.target.value as ShareOrder)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="most_views">Most views</option>
+              <option value="least_views">Fewest views</option>
+            </select>
+          </div>
         </form>
         <div className="share-page-summary">
-          {page && (
-            <span>
-              {page.matching_count} matching shares · Page {cursors.length + 1}
-            </span>
-          )}
-          {updated && (
-            <span>
-              Last refreshed: <time dateTime={updated}>{formatDate(updated)}</time>
-            </span>
-          )}
+          <div>
+            {page && (
+              <span>
+                {page.matching_count} matching shares · Page {cursors.length + 1}
+              </span>
+            )}
+            {updated && (
+              <span>
+                Last refreshed: <time dateTime={updated}>{formatDate(updated)}</time>
+              </span>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            highContrast
+            disabled={busy || revoking}
+            onClick={() => {
+              onControlsChange(initialShareListState)
+              setConfirmation(null)
+              resetPages()
+            }}
+          >
+            Clear filters
+          </Button>
         </div>
         <div role="status" className="share-feedback">
           {feedback}
@@ -407,6 +432,7 @@ export function ShareManagement({
             <Text as="p">{listError}</Text>
             <Button
               variant="soft"
+              highContrast
               onClick={invalidCursor ? resetPages : refresh}
               disabled={busy || revoking}
             >
@@ -503,7 +529,9 @@ export function ShareManagement({
                     </a>
                     {share.expires_at && <small>Expires {compactDate(share.expires_at)}</small>}
                   </th>
-                  <td data-label="Status">{statuses[share.status]}</td>
+                  <td data-label="Status" className="share-status">
+                    <span data-status={share.status}>{statuses[share.status]}</span>
+                  </td>
                   <td data-label="Views">
                     {share.view_count}
                     {share.max_views !== null && ` / ${share.max_views}`}
@@ -527,6 +555,7 @@ export function ShareManagement({
                               void links.copyLink(share, event.currentTarget)
                           }}
                         >
+                          <Link2Icon />
                           {links.loadingID === share.id ? "Getting link…" : "Copy link"}
                         </Button>
                       ) : (
@@ -613,6 +642,7 @@ export function ShareManagement({
         <Flex gap="3" wrap="wrap" mt="3" aria-label="Share pagination">
           <Button
             variant="soft"
+            highContrast
             aria-disabled={previousPageDisabled}
             data-disabled={previousPageDisabled || undefined}
             onClick={() => {
@@ -626,6 +656,7 @@ export function ShareManagement({
           </Button>
           <Button
             variant="soft"
+            highContrast
             aria-disabled={nextPageDisabled}
             data-disabled={nextPageDisabled || undefined}
             onClick={() => {
@@ -638,10 +669,24 @@ export function ShareManagement({
             Next shares
           </Button>
         </Flex>
+        <details className="share-help">
+          <summary>About share management</summary>
+          <p>Preview does not use a view.</p>
+          <p>Find all shares, including shares created before account setup or with any API key.</p>
+          <p>
+            Status and view counts are snapshots. Public reads and expiry can change availability.
+            Refresh to check again.
+          </p>
+          <p>
+            Copy link copies the saved public URL. Show link displays it below the row actions.
+            Older shares may show Link unavailable because their original URLs were not saved.
+            Existing public URLs are unchanged. A share ID is not a public link.
+          </p>
+        </details>
         {confirmation && (
           <section className="share-confirmation" aria-labelledby="revoke-share-heading">
             <Heading
-              as="h3"
+              as="h2"
               size="4"
               id="revoke-share-heading"
               tabIndex={-1}
@@ -663,6 +708,7 @@ export function ShareManagement({
             <Flex gap="3" wrap="wrap">
               <Button
                 color="red"
+                highContrast
                 disabled={busy || revoking || !canVerify}
                 onClick={() => void revoke()}
               >
@@ -670,6 +716,7 @@ export function ShareManagement({
               </Button>
               <Button
                 variant="soft"
+                highContrast
                 disabled={busy || revoking}
                 onClick={() => {
                   setConfirmation(null)
@@ -775,7 +822,7 @@ export function ShareManagement({
           </Dialog.Content>
         </Dialog.Root>
       </section>
-    </Card>
+    </div>
   )
 }
 

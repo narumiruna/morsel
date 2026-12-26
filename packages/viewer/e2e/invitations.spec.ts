@@ -257,7 +257,7 @@ for (const width of [1280, 375]) {
 
       await main.getByRole("link", { name: "Shares", exact: true }).click()
       await expect(page).toHaveURL(/\/manage\/shares$/)
-      await expect(page.getByRole("heading", { name: "Manage shares", level: 1 })).toBeVisible()
+      await expect(page.getByRole("heading", { name: "Shares", level: 1 })).toBeVisible()
       await expect(sections).toHaveCount(0)
       for (const name of ["API keys", "Storage", "Security", "Invitations"]) {
         await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0)

@@ -5,7 +5,7 @@
   gap: 1rem;
   width: min(100% - 2rem, 76rem);
   margin-inline: auto;
-  padding-block: 1rem;
+  padding-block: 0.75rem;
   border-bottom: 1px solid var(--gray-a5);
 }
 
@@ -24,6 +24,9 @@
 }
 
 .app-header .app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--gray-12);
   font-family: var(--heading-font-family);
   font-size: 1.25rem;
@@ -36,7 +39,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 1rem;
 }
 
 .app-header-controls {
@@ -86,6 +89,10 @@
   text-underline-offset: 0.3em;
 }
 
+.management-shell .management-account-id span {
+  display: block;
+}
+
 .management-shell.account-page {
   width: min(100%, 76rem);
 }
@@ -96,8 +103,18 @@
     padding-block: 0.75rem;
   }
 
-  .app-header-controls {
+  .app-header > nav {
+    gap: 0.75rem;
+    font-size: var(--font-size-2);
+  }
+
+  .app-header .app-brand {
     gap: 0.375rem;
+  }
+
+  .account-menu-trigger {
+    padding-inline: 0.5rem;
+    font-size: var(--font-size-2);
   }
 
   .app-header + .app-shell {

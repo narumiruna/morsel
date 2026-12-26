@@ -193,8 +193,10 @@ describe("account share management", () => {
       expect(within(list).getByRole("link", { name: `Preview share ${label}` })).toBeEnabled()
     expect(within(list).getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument()
     expect(list.querySelector("img")).toBeNull()
-    expect(within(list).getByText("Expired", { selector: "td" })).toBeInTheDocument()
-    expect(within(list).getByText("View limit exhausted", { selector: "td" })).toBeInTheDocument()
+    expect(within(list).getByText("Expired", { selector: "[data-status]" })).toBeInTheDocument()
+    expect(
+      within(list).getByText("Limit reached", { selector: "[data-status]" }),
+    ).toBeInTheDocument()
     expect(within(list).queryByText(firstID)).not.toBeInTheDocument()
     expect(within(list).queryByText("Unlimited")).not.toBeInTheDocument()
     expect(within(list).queryByText("Never")).not.toBeInTheDocument()
@@ -275,6 +277,28 @@ describe("account share management", () => {
     expect(params.get("q")).toBe(`%_\\${"😀".repeat(97)}`)
     expect(Array.from(params.get("q") ?? "")).toHaveLength(100)
     expect(screen.getByText("0 matching shares · Page 1")).toBeInTheDocument()
+  })
+
+  it("clears the draft, applied search, status and sort together on the first page", async () => {
+    shares = [makeShare(), makeShare("second", "Other", "expired")]
+    await showPage()
+    const user = userEvent.setup()
+    const input = screen.getByRole("searchbox", { name: "Search shares" })
+    await user.type(input, "Historical{Enter} draft")
+    await user.selectOptions(screen.getByLabelText("Share status"), "active")
+    await user.selectOptions(screen.getByLabelText("Share order"), "most_views")
+    await screen.findByText("1 matching shares · Page 1")
+    await user.click(screen.getByRole("button", { name: "Clear filters" }))
+    await screen.findByText("2 matching shares · Page 1")
+    expect(input).toHaveValue("")
+    expect(screen.getByLabelText("Share status")).toHaveValue("all")
+    expect(screen.getByLabelText("Share order")).toHaveValue("newest")
+    const params = new URL(String(managementRequests().at(-1)?.[0]), "https://example.test")
+      .searchParams
+    expect(params.has("q")).toBe(false)
+    expect(params.has("cursor")).toBe(false)
+    expect(params.get("sort")).toBe("newest")
+    expect(params.get("status")).toBe("all")
   })
 
   it.each([200, 401])("aborts replaced searches and ignores a late %s response", async (status) => {
@@ -732,7 +756,7 @@ describe("account share management", () => {
     await screen.findByText(/Share revoked\. Copies/)
     expect(
       within(await screen.findByRole("table", { name: "Share history" })).getByText("Revoked", {
-        selector: "td",
+        selector: "[data-status]",
       }),
     ).toBeInTheDocument()
     const reopened = await viewShare()

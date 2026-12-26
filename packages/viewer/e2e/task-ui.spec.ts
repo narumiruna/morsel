@@ -231,7 +231,11 @@ for (const width of [1280, 375]) {
       )
       if (width === 375) {
         const first = await page.locator(".share-table tbody tr").first().boundingBox()
-        expect(first?.y).toBeLessThanOrEqual(450)
+        expect(first?.y).toBeLessThanOrEqual(360)
+        const status = await page.getByLabel("Share status").boundingBox()
+        const order = await page.getByLabel("Share order").boundingBox()
+        expect(status?.y).toBe(order?.y)
+        expect(status?.x).toBeLessThan(order?.x ?? 0)
       }
       if (width === 1280) {
         const fifth = await page
@@ -631,11 +635,17 @@ test("home and example do not fetch account state, and opening a fragment share 
 }) => {
   const api = await mockManagement(page)
   await page.goto("/")
-  await page.getByLabel("Document URL", { exact: true }).fill("javascript:alert(1)")
+  const input = page.getByLabel("Document URL", { exact: true })
+  const open = page.getByRole("button", { name: "Open document", exact: true })
+  await expect(page.getByText(/Use a share URL/)).toBeHidden()
+  await page.getByText("Supported links").click()
+  await expect(page.getByText(/Use a share URL/)).toBeVisible()
+  expect((await input.boundingBox())?.y).toBe((await open.boundingBox())?.y)
+  await input.fill("javascript:alert(1)")
   await page.getByRole("button", { name: "Open document", exact: true }).click()
   await expect(page.getByRole("alert")).toBeVisible()
   expect(api.requests).toEqual([])
-  await page.getByRole("link", { name: "View example", exact: true }).click()
+  await page.getByRole("link", { name: /Field notes: Kyoto/ }).click()
   await expect(page).toHaveURL(/\/example$/)
   expect(api.requests).toEqual([])
   await page.getByRole("link", { name: "Morsel home", exact: true }).click()
