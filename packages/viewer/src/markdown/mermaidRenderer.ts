@@ -1,3 +1,4 @@
+import { handDrawnLoader } from "@mermaid-js/plugin-hand-drawn/loader"
 import DOMPurify from "dompurify"
 import mermaid from "mermaid"
 import type { Appearance } from "../theme"
@@ -6,6 +7,7 @@ import type { MermaidLook } from "./mermaidLook"
 export const maxMermaidBytes = 50 * 1024
 
 let nextDiagramID = 0
+let handDrawnRegistered = false
 let renderQueue: Promise<void> = Promise.resolve()
 
 function enqueue<T>(job: () => Promise<T>): Promise<T> {
@@ -54,6 +56,10 @@ export function renderMermaid(
   look?: MermaidLook,
 ): Promise<string> {
   return enqueue(async () => {
+    if (!handDrawnRegistered) {
+      await mermaid.registerPlugins([handDrawnLoader])
+      handDrawnRegistered = true
+    }
     const id = `morsel-mermaid-${++nextDiagramID}`
     try {
       mermaid.initialize({
@@ -62,11 +68,11 @@ export function renderMermaid(
         suppressErrorRendering: true,
         maxTextSize: maxMermaidBytes,
         theme: appearance === "dark" ? "dark" : "default",
-        htmlLabels: false,
+        imageLabels: false,
         ...(look && {
-          look,
+          handDrawn: look === "handDrawn",
           // Reader preferences override source directives without weakening the default security rules.
-          secure: ["look"],
+          secure: ["handDrawn"],
         }),
       })
       const rendered = await mermaid.render(id, source)

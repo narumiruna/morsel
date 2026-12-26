@@ -16,6 +16,7 @@ const mermaidMock = vi.hoisted(() => ({
 }))
 vi.mock("mermaid", () => ({
   default: {
+    registerPlugins: vi.fn(),
     initialize: (configuration: unknown) => {
       mermaidMock.configuration = configuration
     },
@@ -473,7 +474,7 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     render(<MarkdownDocument content={"```mermaid\ngraph TD; A-->B\n```"} />)
     const diagram = await screen.findByRole("img", { name: "Mermaid diagram" })
     expect(mermaidMock.configuration).toMatchObject({
-      htmlLabels: false,
+      imageLabels: false,
       securityLevel: "strict",
     })
     expect(renderDiagram).toHaveBeenCalledOnce()
@@ -646,14 +647,14 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     await user.click(screen.getByRole("option", { name: "Hand-drawn" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(4))
     expect(control).toHaveTextContent("Hand-drawn")
-    expect(mermaidMock.configuration).toMatchObject({ look: "handDrawn", secure: ["look"] })
+    expect(mermaidMock.configuration).toMatchObject({ handDrawn: true, secure: ["handDrawn"] })
     expect(localStorage.getItem("morsel-mermaid-look")).toBe("handDrawn")
     expect(container.querySelector(".diagram-card > pre > code")).toHaveTextContent(source)
     expect(renderDiagram.mock.calls[2]?.[1]).toBe(source)
     await user.click(control)
     await user.click(screen.getByRole("option", { name: "Source style" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(6))
-    expect(mermaidMock.configuration).not.toHaveProperty("look")
+    expect(mermaidMock.configuration).not.toHaveProperty("handDrawn")
     expect(localStorage.getItem("morsel-mermaid-look")).toBeNull()
   })
 
@@ -669,12 +670,12 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     )
     await screen.findByRole("img", { name: "Mermaid diagram" })
     expect(screen.getByRole("combobox", { name: "Mermaid style" })).toHaveTextContent("Hand-drawn")
-    expect(mermaidMock.configuration).toMatchObject({ look: "handDrawn", theme: "default" })
+    expect(mermaidMock.configuration).toMatchObject({ handDrawn: true, theme: "default" })
     const user = userEvent.setup()
     await user.click(screen.getByRole("combobox", { name: "Theme" }))
     await user.click(screen.getByRole("option", { name: "Dark" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(2))
-    expect(mermaidMock.configuration).toMatchObject({ look: "handDrawn", theme: "dark" })
+    expect(mermaidMock.configuration).toMatchObject({ handDrawn: true, theme: "dark" })
   })
 
   it("keeps keyboard focus on the style control while rendering", async () => {
@@ -726,7 +727,7 @@ $\htmlStyle{background:url(https://evil.example/image.png)}{styled}$
     expect(screen.getByText("Original")).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Retry diagram" }))
     await waitFor(() => expect(renderDiagram).toHaveBeenCalledTimes(3))
-    expect(mermaidMock.configuration).toMatchObject({ look: "handDrawn" })
+    expect(mermaidMock.configuration).toMatchObject({ handDrawn: true })
     expect(screen.queryByText("Original")).not.toBeInTheDocument()
   })
 

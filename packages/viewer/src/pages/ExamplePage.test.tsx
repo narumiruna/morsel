@@ -8,7 +8,11 @@ import { ExamplePage } from "./ExamplePage"
 import example from "./example.md?raw"
 
 vi.mock("mermaid", () => ({
-  default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }) },
+  default: {
+    registerPlugins: vi.fn(),
+    initialize: vi.fn(),
+    render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
+  },
 }))
 
 describe("ExamplePage", () => {

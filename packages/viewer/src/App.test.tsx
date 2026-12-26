@@ -15,6 +15,7 @@ import { ThemeProvider } from "./theme"
 
 vi.mock("mermaid", () => ({
   default: {
+    registerPlugins: vi.fn(),
     initialize: vi.fn(),
     render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
   },

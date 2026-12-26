@@ -73,7 +73,7 @@ Fullscreen uses the browser API when available and an in-page fallback otherwise
 
 The toolbar can show or copy source, download sanitized SVG, and create a local PNG. There is no Copy SVG action. PNG output is limited to 8,192 pixels per dimension and 16 million pixels. Export never calls an external rendering service. Diagrams rerender for light and dark appearances and style changes. The last successful SVG remains visible if an update fails; exports use that SVG until a new render succeeds.
 
-Diagrams near the viewport render on demand. Failed renders preserve their source and expose **Retry diagram**. Morsel allows up to 20 diagrams per document and 50 KiB of UTF-8 source per diagram. Rendering is sequential and uses Mermaid's `securityLevel: "strict"`, `htmlLabels: false`, and DOMPurify SVG sanitation.
+Diagrams near the viewport render on demand. Failed renders preserve their source and expose **Retry diagram**. Morsel allows up to 20 diagrams per document and 50 KiB of UTF-8 source per diagram. Morsel renders diagrams one at a time with Mermaid's `securityLevel: "strict"`. Mermaid 13 renders labels as SVG text. Morsel uses `@mermaid-js/plugin-hand-drawn` for the Hand-drawn style and sanitizes the SVG with DOMPurify.
 
 ## Vega-Lite charts
 

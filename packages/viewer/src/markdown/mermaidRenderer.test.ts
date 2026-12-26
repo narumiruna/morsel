@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderMermaid, sanitizeMermaidSVG } from "./mermaidRenderer"
 
 const mermaidMock = vi.hoisted(() => ({
+  registerPlugins: vi.fn(),
   initialize: vi.fn(),
   render: vi.fn(),
 }))
@@ -33,16 +34,16 @@ describe("Mermaid renderer", () => {
     await expect(second).resolves.toContain("second")
 
     expect(mermaidMock.initialize.mock.calls[0]?.[0]).toMatchObject({
-      htmlLabels: false,
+      imageLabels: false,
       securityLevel: "strict",
       theme: "default",
-      look: "classic",
-      secure: ["look"],
+      handDrawn: false,
+      secure: ["handDrawn"],
     })
     expect(mermaidMock.initialize.mock.calls[1]?.[0]).toMatchObject({
       theme: "dark",
-      look: "handDrawn",
-      secure: ["look"],
+      handDrawn: true,
+      secure: ["handDrawn"],
     })
   })
 
@@ -51,7 +52,7 @@ describe("Mermaid renderer", () => {
     mermaidMock.render.mockResolvedValueOnce({ svg: "<svg><text>safe</text></svg>" })
     await renderMermaid(source, "light")
     expect(mermaidMock.render).toHaveBeenCalledWith(expect.any(String), source)
-    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("look")
+    expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("handDrawn")
     expect(mermaidMock.initialize.mock.calls[0]?.[0]).not.toHaveProperty("secure")
   })
 
