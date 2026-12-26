@@ -1,5 +1,17 @@
 # @narumitw/morsel
 
+## 0.9.0
+
+### Minor Changes
+
+- Select a theme in Appearance to see Markdown and Mermaid update immediately.
+
+- Choose System, Light or Dark independently of the Minimal, Drafting, Gallery and Reading themes. Existing preferences map to the closest theme and mode.
+
+- Use Classic for Mermaid diagrams in every theme unless the author specifies a style. Match flowcharts, sequence diagrams and diagram exports to the reader’s colors.
+
+- Streamline opening a document, reading Markdown and finding a share on desktop and mobile.
+
 ## 0.8.0
 
 ### Minor Changes
