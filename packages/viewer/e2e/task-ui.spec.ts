@@ -646,7 +646,7 @@ test("home and example do not fetch account state, and opening a fragment share 
   await expect(page.getByRole("alert")).toBeVisible()
   expect(api.requests).toEqual([])
   await page.getByRole("link", { name: /Field notes: Kyoto/ }).click()
-  await expect(page).toHaveURL(/\/example$/)
+  await expect(page).toHaveURL(/\/example\?story=kyoto$/)
   expect(api.requests).toEqual([])
   await page.getByRole("link", { name: "Morsel home", exact: true }).click()
   await page.getByLabel("Document URL", { exact: true }).fill(`/#/s/${token}`)

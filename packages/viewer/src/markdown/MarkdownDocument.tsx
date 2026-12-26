@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css"
-import { isValidElement } from "react"
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown"
+import { type ComponentProps, isValidElement, type ReactNode } from "react"
+import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import rehypeKatex from "rehype-katex"
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
@@ -42,6 +42,32 @@ function safeURL(url: string, key: string, node: { tagName: string }): string {
   return ""
 }
 
+// GFM puts the checkbox directly under li in tight lists and inside p in loose lists.
+// The newline before a nested block ends the task's label.
+function labelTask(children: ReactNode) {
+  if (!Array.isArray(children)) return children
+  const checkbox = children[0]
+  if (!isValidElement<ComponentProps<"input">>(checkbox) || checkbox.type !== "input") {
+    return children
+  }
+  const newline = children.indexOf("\n")
+  const end = newline === -1 ? children.length : newline
+  return (
+    <>
+      <label>
+        <input {...checkbox.props} />
+        {children.slice(1, end)}
+      </label>
+      {children.slice(end)}
+    </>
+  )
+}
+
+const taskContainers: Components = {
+  li: ({ node: _node, children, ...props }) => <li {...props}>{labelTask(children)}</li>,
+  p: ({ node: _node, children, ...props }) => <p {...props}>{labelTask(children)}</p>,
+}
+
 export function MarkdownDocument({
   content,
   loadImages = true,
@@ -63,6 +89,7 @@ export function MarkdownDocument({
         ]}
         urlTransform={safeURL}
         components={{
+          ...taskContainers,
           a: ({ href, children, node, ...props }) => {
             const footnote =
               node?.properties.dataFootnoteRef !== undefined ||

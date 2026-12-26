@@ -6,9 +6,13 @@ Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, an
 
 One header combines navigation, view information and document actions. Use **Raw** to inspect the Markdown and **Rendered** to return to the article. **Copy link** copies the reader URL. In either mode, open **More** and select **Copy Markdown** or **Download Markdown** for the source. The header wraps on narrow screens and scrolls with the document.
 
-For a Gist, the row below the header shows the filename and file count. If there are multiple Markdown files, choose one there. Copy and download use the selected file. **Open on GitHub** opens the original Gist. The **Field notes: Kyoto** example at `/example` uses a bundled image and no share views.
+For a Gist, the row below the header shows the filename and file count. If there are multiple Markdown files, choose one there. Copy and download use the selected file. **Open on GitHub** opens the original Gist.
+
+The bundled film schedule at `/example` shows a Vega-Lite timeline, a table, KaTeX math, a Mermaid flowchart, highlighted JavaScript, and a task list. Use **Raw** to see the Markdown that produced them. **Field notes: Kyoto** at `/example?story=kyoto` shows a bundled image. None of the examples consumes a share view.
 
 ## Interactive HTML
+
+Select **開啟全頁互動試算器** in the film schedule or open `/example?format=html` to adjust the start delay and introduction length in a full-page calculator. Use browser Back to return to the schedule if you followed its link.
 
 For [HTML shares](usage.md#share-interactive-html), the public reader runs inline scripts inside a sandboxed frame. The page cannot read Morsel's cookies, account data or parent document. External scripts, stylesheets, images and API calls are blocked. Use inline CSS and scripts and embed assets as data URLs. Forms cannot submit, open popups or navigate the top page.
 
