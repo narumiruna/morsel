@@ -167,6 +167,7 @@ export async function renderVegaLite(
   appearance: Appearance,
 ): Promise<Result> {
   const spec = parseVegaLiteSpec(source)
+  element.toggleAttribute("data-container-width", "width" in spec && spec.width === "container")
   const { default: embed } = await import("vega-embed")
   return embed(element, spec, {
     actions: false,

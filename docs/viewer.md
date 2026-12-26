@@ -88,4 +88,6 @@ Diagrams near the viewport render on demand. Failed renders preserve their sourc
 
 Fenced `vega-lite` blocks containing JSON render as SVG charts near the viewport and rerender for light and dark appearances. The site theme sets the frame and PNG background without replacing authored data colors. Charts use the same fit, zoom, pan, fullscreen, source, copy, SVG export, and PNG export controls as Mermaid diagrams. Morsel allows up to 20 charts per document, 20 repeated views per chart, and 50 KiB of UTF-8 source per chart.
 
+Set `"width": "container"` at the top level of a single or layered chart to use the available width inside the viewer. The chart adjusts when you resize the window or enter fullscreen. Use a numeric height, such as `"height": 200`. A numeric width keeps the chart’s original layout when the viewer zooms to fit it.
+
 Chart data must be inline. The viewer disables Vega-Lite external data, image, and link resources, expansive data generators and transforms, authored embed options, tooltips, and action menus.
