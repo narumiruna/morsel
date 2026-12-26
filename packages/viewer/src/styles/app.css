@@ -274,7 +274,7 @@ body:has(.morsel-theme[data-diagram-theme]) .radix-themes {
 }
 
 .share-view > :is(.markdown-document, .raw-markdown) {
-  margin-block: clamp(1.875rem, 5.5vw, 3.875rem) 0;
+  margin-block: clamp(1.375rem, 5.5vw, 3.875rem) 0;
 }
 
 .gist-files {

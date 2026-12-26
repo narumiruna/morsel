@@ -1,11 +1,13 @@
 import {
   ClipboardCopyIcon,
+  DotsHorizontalIcon,
   DownloadIcon,
   EyeOpenIcon,
   FileTextIcon,
   Link2Icon,
   OpenInNewWindowIcon,
 } from "@radix-ui/react-icons"
+import { Button, DropdownMenu } from "@radix-ui/themes"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ActionButton } from "./ActionButton"
 
@@ -67,8 +69,6 @@ export function DocumentActions({
 }: DocumentActionsProps) {
   const html = format === "html"
   const language = html ? "HTML" : "Markdown"
-  // HTML actions have visible labels. A tooltip would consume Escape before the dialog.
-  const button = { variant: "ghost", tooltip: !html } as const
   const [feedback, setFeedback] = useState("")
   const latest = useRef(0)
 
@@ -100,47 +100,62 @@ export function DocumentActions({
     }
   }
 
+  const copySource = () =>
+    void perform(`${language} copied`, (isCurrent) => copyText(content, isCurrent))
+  const download = () =>
+    void perform("Download started", () => downloadDocument(content, filename, format))
+  const copyLink = () =>
+    void perform(html ? "URL copied" : "Link copied", (isCurrent) =>
+      copyText(window.location.href, isCurrent),
+    )
+
   return (
     <>
       <div className="document-actions">
         <ActionButton
           label={raw ? "Show rendered document" : `Show raw ${language}`}
-          {...button}
+          variant={html ? "ghost" : "outline"}
+          color="gray"
+          tooltip={false}
           onClick={onToggle}
         >
           {raw ? <EyeOpenIcon /> : <FileTextIcon />}
           {raw ? "Rendered" : "Raw"}
         </ActionButton>
-        <ActionButton
-          label={`Copy ${language}`}
-          {...button}
-          onClick={() =>
-            void perform(`${language} copied`, (isCurrent) => copyText(content, isCurrent))
-          }
-        >
-          <ClipboardCopyIcon />
-          {html && "Copy HTML"}
-        </ActionButton>
-        <ActionButton
-          label={`Download ${language}`}
-          {...button}
-          onClick={() =>
-            void perform("Download started", () => downloadDocument(content, filename, format))
-          }
-        >
-          <DownloadIcon />
-          {html && "Download HTML"}
-        </ActionButton>
-        <ActionButton
-          label="Copy URL"
-          {...button}
-          onClick={() =>
-            void perform("URL copied", (isCurrent) => copyText(window.location.href, isCurrent))
-          }
-        >
-          <Link2Icon />
-          {html && "Copy URL"}
-        </ActionButton>
+        {html ? (
+          <>
+            <Button variant="ghost" onClick={copySource}>
+              <ClipboardCopyIcon /> Copy HTML
+            </Button>
+            <Button variant="ghost" onClick={download}>
+              <DownloadIcon /> Download HTML
+            </Button>
+            <Button variant="ghost" onClick={copyLink}>
+              <Link2Icon /> Copy URL
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button color="gray" highContrast onClick={copyLink}>
+              <Link2Icon /> Copy link
+            </Button>
+            <DropdownMenu.Root modal={false}>
+              <DropdownMenu.Trigger>
+                <Button variant="outline" color="gray">
+                  <DotsHorizontalIcon /> More
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="end" className="document-actions-menu" highContrast>
+                <DropdownMenu.Item onSelect={copySource}>
+                  <ClipboardCopyIcon /> Copy Markdown
+                </DropdownMenu.Item>
+                <DropdownMenu.Item onSelect={download}>
+                  <DownloadIcon /> Download Markdown
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          </>
+        )}
         {sourceUrl && (
           <ActionButton label="Open on GitHub" variant="ghost" asChild>
             <a href={sourceUrl} target="_blank" rel="noopener noreferrer">

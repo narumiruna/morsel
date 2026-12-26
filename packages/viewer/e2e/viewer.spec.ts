@@ -15,7 +15,12 @@ async function expectReaderLayout(page: Page) {
   for (const name of ["Morsel home", "Shares", "Settings"]) {
     await expect(banner.getByRole("link", { name, exact: true })).toBeVisible()
   }
-  await expect(banner.locator(".document-actions").getByRole("button")).toHaveCount(4)
+  await expect(banner.locator(".document-actions").getByRole("button")).toHaveCount(3)
+  await expect(banner.getByRole("button", { name: "Copy link" })).toBeVisible()
+  await expect(banner.getByRole("button", { name: "More" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  )
   const controls = banner.locator("a, button, .rt-Badge")
   for (const control of await controls.all()) {
     await expect(control).toBeInViewport({ ratio: 1 })
@@ -38,7 +43,8 @@ async function expectMarkdownDownload(page: Page, filename: string, markdown: st
   const main = page.getByRole("main")
   const before = await requireBoundingBox(main, "reader")
   const pending = page.waitForEvent("download")
-  await page.getByRole("banner").getByRole("button", { name: "Download Markdown" }).click()
+  await page.getByRole("banner").getByRole("button", { name: "More" }).click()
+  await page.getByRole("menuitem", { name: "Download Markdown" }).click()
   const download = await pending
   const status = page.getByRole("banner").getByRole("status")
   await expect(status).toHaveText("Download started")
@@ -277,7 +283,9 @@ test("Gist actions follow keyboard selection in Raw without another GitHub reque
   await expect(fileSelector).toContainText("README.md")
   await banner.getByRole("button", { name: "Show raw Markdown" }).click()
   await expect(page.locator(".raw-markdown")).toHaveText("# Browser Gist")
-  const copy = banner.getByRole("button", { name: "Copy Markdown" })
+  const more = banner.getByRole("button", { name: "More" })
+  const copy = page.getByRole("menuitem", { name: "Copy Markdown" })
+  await more.click()
   await copy.click()
   await expect(banner.getByRole("status")).toHaveText("Markdown copied")
   await fileSelector.press("ArrowDown")
@@ -291,14 +299,15 @@ test("Gist actions follow keyboard selection in Raw without another GitHub reque
   await expect(page.locator(".raw-markdown")).toHaveText(charts)
   expect(await banner.textContent()).not.toContain("Markdown copied")
 
+  await more.click()
   await copy.click()
   await expect(banner.getByRole("status")).toHaveText("Markdown copied")
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(charts)
   await expectMarkdownDownload(page, "charts.md", charts)
   await banner.getByRole("button", { name: "Show rendered document" }).click()
   await expect(page.getByRole("heading", { name: "Gist Charts" })).toBeVisible()
-  await banner.getByRole("button", { name: "Copy URL" }).click()
-  await expect(banner.getByRole("status")).toHaveText("URL copied")
+  await banner.getByRole("button", { name: "Copy link" }).click()
+  await expect(banner.getByRole("status")).toHaveText("Link copied")
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readerURL)
   await banner.getByRole("link", { name: "Settings" }).click()
   await page.getByRole("radio", { name: "Gallery", exact: true }).check()
@@ -466,6 +475,14 @@ test("one Markdown header keeps actions keyboard accessible across widths on the
   await expect(banner.getByText("View 1")).toBeVisible()
   await expect(banner.getByText("0 remaining")).toBeVisible()
   await expect(banner.getByText(/^Expires /)).toBeVisible()
+  const more = banner.getByRole("button", { name: "More" })
+  await more.press("ArrowDown")
+  await expect(page.getByRole("menuitem", { name: "Copy Markdown" })).toBeFocused()
+  await checkAxe(page)
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("menuitem", { name: "Download Markdown" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(more).toBeFocused()
   for (const viewport of readerViewports) {
     await page.setViewportSize(viewport)
     await expectReaderLayout(page)
@@ -490,7 +507,12 @@ test("the bundled example downloads locally from the same reader header", async 
     return route.abort()
   })
   await page.goto("/example")
-  await expect(page.getByRole("heading", { name: "Example document" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Field notes: Kyoto" })).toBeVisible()
+  const illustration = page.getByRole("img", { name: "Autumn in Kyoto" })
+  await expect(illustration).toHaveAttribute("src", "/kyoto.webp")
+  await expect
+    .poll(() => illustration.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
   for (const viewport of readerViewports) {
     await page.setViewportSize(viewport)
     await expectReaderLayout(page)

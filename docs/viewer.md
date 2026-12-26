@@ -4,9 +4,9 @@ Morsel renders GitHub Flavored Markdown, syntax highlighting, KaTeX, Mermaid, an
 
 ## Markdown and GitHub Gists
 
-One header combines navigation, view information and document actions. Use **Raw** to inspect the Markdown and **Rendered** to return to the article. Copy or download the source in either mode. **Copy URL** copies the reader link. The header wraps on narrow screens and scrolls with the document.
+One header combines navigation, view information and document actions. Use **Raw** to inspect the Markdown and **Rendered** to return to the article. **Copy link** copies the reader URL. In either mode, open **More** and select **Copy Markdown** or **Download Markdown** for the source. The header wraps on narrow screens and scrolls with the document.
 
-For a Gist, the row below the header shows the filename and file count. If there are multiple Markdown files, choose one there. Copy and download use the selected file. **Open on GitHub** opens the original Gist. The bundled example at `/example` uses no share views.
+For a Gist, the row below the header shows the filename and file count. If there are multiple Markdown files, choose one there. Copy and download use the selected file. **Open on GitHub** opens the original Gist. The **Field notes: Kyoto** example at `/example` uses a bundled image and no share views.
 
 ## Interactive HTML
 

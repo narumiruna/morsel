@@ -4,7 +4,7 @@ Start with the [Quick start](../README.md#quick-start). [Upload HTML in the web 
 
 ## Open a document
 
-Paste a URL into **Document URL** on the homepage and select **Open document**. Validation runs locally; it does not spend a view. Opening a valid share then consumes one view through the normal reader. The input is not saved to browser storage.
+Paste a URL into **Document URL** on the homepage and select **Open** or press Enter. Expand **Supported links** for examples. Validation runs locally; it does not spend a view. Opening a valid share then consumes one view through the normal reader. The input is not saved to browser storage.
 
 Supported formats:
 
@@ -14,7 +14,7 @@ Supported formats:
 
 Other origins, credentials, query parameters, extra route segments, and unsupported fragments are rejected. Use the configured origin exactly, including a non-default development port. Fragment share URLs keep the capability out of the document request.
 
-Select **View example** to open `/example`. The bundled example makes no share, Gist, or account request and needs no credentials.
+Select **Field notes: Kyoto** below the form to open `/example`. The bundled example makes no share, Gist, or account request and needs no credentials.
 
 ## Account and client keys
 
@@ -103,7 +103,7 @@ The [sandbox](viewer.md#interactive-html) blocks external scripts, network reque
 ## Manage existing shares in the WebUI
 
 1. Open `/manage/shares` and sign in when requested. The requested section stays selected after login. Shares include only those owned by the signed-in account, including those created by any of its API keys. Migration 11 assigns legacy shares to the sole existing account. **API keys** and **Security** are separate sections; security settings do not require scrolling through shares.
-2. Search displayed titles across your account's shares, select newest/oldest creation order or most/least views, or choose a status. On desktop, select the **Views** or **Created** column header to switch direction; the arrow shows the current order. The **Share order** selector supports all four orders on desktop and mobile. Changing order returns to page one and keeps the search and status filters. Search text, the submitted query, status, and order stay in memory when you switch between management sections; returning to Shares starts at page one. Logout, session loss, an account change, or a page reload clears these controls. Equal view counts use creation time, then UUID, in the same direction as the selected order. Search is a case-insensitive literal substring, not full-content search; `%`, `_`, and backslash are literal characters. Trimmed input is limited to 100 Unicode characters. HTML labels use the preview title, the HTML title or **HTML document**. Markdown labels use an explicit plain preview title or the first meaningful Markdown line with formatting removed, bounded to 80 characters; empty labels become Untitled.
+2. Type a title in **Search shares** and press Enter or select the search button. **Share status** and **Share order** stay visible beside or below the search field. Select **Clear filters** to clear both draft and submitted searches, show all shares newest first, and return to page one. On desktop, select the **Views** or **Created** column header to switch direction; the arrow shows the current order. The **Share order** selector supports all four orders on desktop and mobile. Changing order returns to page one and keeps the search and status filters. Search text, the submitted query, status, and order stay in memory when you switch between management sections; returning to Shares starts at page one. Logout, session loss, an account change, or a page reload clears these controls. Equal view counts use creation time, then UUID, in the same direction as the selected order. Search is a case-insensitive literal substring, not full-content search; `%`, `_`, and backslash are literal characters. Trimmed input is limited to 100 Unicode characters. HTML labels use the preview title, the HTML title or **HTML document**. Markdown labels use an explicit plain preview title or the first meaningful Markdown line with formatting removed, bounded to 80 characters; empty labels become Untitled.
 3. Select a share title to inspect the stored Markdown or HTML source in a preview dialog. Select **Close** or press Escape to return to the selected row without losing your list position. Escape exits an expanded chart before closing the preview. Administrative inspection does not consume a view and works for revoked, expired, and exhausted shares. Images are shown as text placeholders, and Mermaid diagrams are shown as fenced source. Neither is loaded or executed during inspection: their image URLs can point to consuming share endpoints.
 4. Scroll below the document inside the preview to see full metadata or **Copy share ID**. The compact list omits UUIDs and unconfigured limits. Dates use English and UTC. Matching count and current page describe a live result, not a frozen snapshot. **Refresh shares** updates the data and last-refreshed time.
 5. Select **Copy link** to copy the saved public URL directly. **Link copied** appears only after clipboard success; no dialog opens. Select **More actions → Show link** to display the complete URL below the row actions. **Select link** selects the text for manual copying; **Hide link** or Escape in the URL field hides it. Clipboard failure also reveals this field. Neither action asks you to supply a URL or consumes a view. Browser copies stay only in section memory and are cleared when you leave Shares, reload, sign out, or change accounts; the server retains the original token for later retrieval. Copying does not reactivate revoked, expired, or exhausted shares.
@@ -339,7 +339,7 @@ The fragment remains in the browser and is not sent to the Morsel server or inte
 
 The static Morsel viewer requests the Gist directly from `api.github.com` and renders it with the same sanitized Markdown pipeline used for Morsel shares. Both public and secret Gists work when their ID is known; secret Gists are unlisted rather than private. No Morsel API key is required. Morsel does not proxy or store Gist content.
 
-If a Gist contains multiple Markdown files, select one below the header in **Raw** or **Rendered** mode. The list uses lexical filename order. Copy and download use the selected file. **Copy URL** copies the Morsel reader URL, not the GitHub destination.
+If a Gist contains multiple Markdown files, select one below the header in **Raw** or **Rendered** mode. The list uses lexical filename order. Copy and download use the selected file. **Copy link** copies the Morsel reader URL, not the GitHub destination.
 
 Files identified by GitHub as Markdown or named with `.md`, `.markdown`, `.mdown`, or `.mkd` are eligible. Gists without a Markdown file and Gists containing an eligible file whose content GitHub truncates are not rendered.
 

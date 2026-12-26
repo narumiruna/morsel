@@ -1,5 +1,5 @@
-import { FileTextIcon } from "@radix-ui/react-icons"
-import { Button, Card, Heading, Link, Text } from "@radix-ui/themes"
+import { ArrowRightIcon, ArrowTopRightIcon, Link2Icon } from "@radix-ui/react-icons"
+import { Button, Heading, Text } from "@radix-ui/themes"
 import { type FormEvent, useRef, useState } from "react"
 import { parseDocumentUrl } from "../documentUrl"
 import "../styles/home.css"
@@ -26,36 +26,43 @@ export function HomePage() {
   }
 
   return (
-    <Card className="home-page">
-      <FileTextIcon className="home-icon" width="32" height="32" aria-hidden="true" />
-      <Heading as="h1" size="7">
+    <section className="home-page" aria-labelledby="home-heading">
+      <Heading as="h1" size="7" id="home-heading">
         Open a document
       </Heading>
       <Text as="p" color="gray">
-        Read a Morsel share or a GitHub Gist in your browser.
+        Read a Morsel share or a GitHub Gist.
       </Text>
       <form className="document-entry" method="post" noValidate onSubmit={openDocument}>
         <label htmlFor="document-url">Document URL</label>
-        <input
-          ref={input}
-          id="document-url"
-          type="text"
-          inputMode="url"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={value}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? "document-url-hint document-url-error" : "document-url-hint"}
-          onChange={(event) => {
-            setValue(event.target.value)
-            setInvalid(false)
-          }}
-        />
-        <Text as="p" id="document-url-hint" size="2" color="gray">
-          Use a share URL from this site (<code>/s/token</code> or <code>/#/s/token</code>), a
-          viewer URL (<code>/gist/#id</code>), or <code>https://gist.github.com/owner/id</code>.
-        </Text>
+        <div className="document-entry-row">
+          <div className="document-input">
+            <Link2Icon width="18" height="18" aria-hidden="true" />
+            <input
+              ref={input}
+              id="document-url"
+              type="text"
+              inputMode="url"
+              enterKeyHint="go"
+              placeholder="Paste a link here"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={value}
+              aria-invalid={invalid}
+              aria-describedby={
+                invalid ? "document-url-hint document-url-error" : "document-url-hint"
+              }
+              onChange={(event) => {
+                setValue(event.target.value)
+                setInvalid(false)
+              }}
+            />
+          </div>
+          <Button type="submit" size="3" color="gray" highContrast aria-label="Open document">
+            Open <ArrowRightIcon aria-hidden="true" />
+          </Button>
+        </div>
         {invalid && (
           <Text as="p" id="document-url-error" className="document-entry-error" role="alert">
             Enter a supported document URL. Check the complete share token or Gist ID, use this
@@ -63,16 +70,23 @@ export function HomePage() {
             fragments.
           </Text>
         )}
-        <div className="document-entry-actions">
-          <Button type="submit" size="3">
-            Open document
-          </Button>
-          <Link href="/example">View example</Link>
-        </div>
+        <details>
+          <summary>Supported links</summary>
+          <p id="document-url-hint">
+            Use a share URL from this site (<code>/s/token</code> or <code>/#/s/token</code>), a
+            viewer URL (<code>/gist/#id</code>), or <code>https://gist.github.com/owner/id</code>.
+          </p>
+        </details>
       </form>
-      <Text as="p" size="2" color="gray">
-        The example is bundled with Morsel. No account or share link is needed.
-      </Text>
-    </Card>
+      <a className="example-link" href="/example">
+        <img src="/kyoto.webp" width="1200" height="500" alt="" />
+        <span>
+          <small>Example document</small>
+          <strong>Field notes: Kyoto</strong>
+          No account or link needed.
+        </span>
+        <ArrowTopRightIcon width="18" height="18" aria-hidden="true" />
+      </a>
+    </section>
   )
 }

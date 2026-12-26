@@ -158,7 +158,7 @@ async function signedIn(section: AccountSection = "api-keys") {
   }
   const result = showPage(false, section)
   await screen.findByRole("heading", {
-    name: section === "security" ? "Passkeys" : section === "shares" ? "Manage shares" : "API keys",
+    name: section === "security" ? "Passkeys" : section === "shares" ? "Shares" : "API keys",
   })
   if (section === "security") await screen.findByText("No connected apps.")
   return result

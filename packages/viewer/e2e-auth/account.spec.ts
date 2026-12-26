@@ -105,7 +105,7 @@ async function openSection(page: Page, name: "Shares" | "API keys" | "Security" 
     const shares = header.getByRole("link", { name: "Shares", exact: true })
     await shares.click()
     await expect(shares).toHaveAttribute("aria-current", "page")
-    await expect(page.getByRole("heading", { name: "Manage shares", level: 1 })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Shares", level: 1 })).toBeVisible()
     await expect(sections).toHaveCount(0)
   } else {
     if (!(await sections.isVisible())) {
