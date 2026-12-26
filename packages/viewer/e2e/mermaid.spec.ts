@@ -201,6 +201,25 @@ test("remembers style changes and overrides source settings without changing sou
   expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
 })
 
+test("Source style honors legacy Classic directives and diagram-specific overrides", async ({
+  page,
+}) => {
+  const sources = [
+    '---\nconfig:\n  look: handDrawn\n---\n%%{init: {"look":"classic"}}%%',
+    '---\nconfig:\n  flowchart:\n    look: handDrawn\n---\n%%{init: {"flowchart":{"look":"classic"}}}%%',
+    '---\nconfig:\n  flowchart:\n    look: handDrawn\n---\n%%{init: {"look":"classic"}}%%',
+  ]
+  await mockShare(
+    page,
+    sources.map((source) => `\`\`\`mermaid\n${source}\nflowchart LR\nA-->B\n\`\`\``).join("\n\n"),
+  )
+  await page.goto(`#/s/${token}`)
+  const diagrams = page.locator(".mermaid-diagram")
+  await expect(diagrams.nth(0).locator(".node > rect")).toHaveCount(2)
+  await expect(diagrams.nth(1).locator(".node > rect")).toHaveCount(2)
+  await expect(diagrams.nth(2).locator(".node:has(path)")).toHaveCount(2)
+})
+
 test("defers distant diagrams and preserves invalid source across retry", async ({ page }) => {
   await page.goto(`#/s/${token}`)
   await expect(page.locator(".diagram-card")).toHaveCount(1)

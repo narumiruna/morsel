@@ -50,6 +50,19 @@ export function sanitizeMermaidSVG(svg: string): string {
   return holder.innerHTML
 }
 
+// Mermaid 13 aliases only look: handDrawn. A later Classic or Neo directive must
+// still cancel an earlier hand-drawn setting in the same scope.
+async function usesPlainSourceStyle(source: string): Promise<boolean> {
+  if (!source.includes("look")) return false
+  const { config, diagramType } = await mermaid.parse(source)
+  if ("handDrawn" in config) return false
+
+  const section = diagramType.replace(/(-v2|-elk|Diagram)$/, "")
+  const scoped = config[section as keyof typeof config]
+  const look = scoped && typeof scoped === "object" && "look" in scoped ? scoped.look : config.look
+  return look === "classic" || look === "neo"
+}
+
 export function renderMermaid(
   source: string,
   appearance: Appearance,
@@ -75,7 +88,10 @@ export function renderMermaid(
           secure: ["handDrawn"],
         }),
       })
-      const rendered = await mermaid.render(id, source)
+      const rendered =
+        !look && (await usesPlainSourceStyle(source))
+          ? await mermaid.render(id, source, { config: { secure: ["handDrawn"] } })
+          : await mermaid.render(id, source)
       return sanitizeMermaidSVG(rendered.svg)
     } finally {
       document.getElementById(id)?.remove()
