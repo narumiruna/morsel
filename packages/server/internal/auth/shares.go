@@ -35,6 +35,9 @@ func (s *Service) AuthorizeShareCreation(w http.ResponseWriter, r *http.Request)
 	return id, func(tx pgx.Tx) error {
 		current, _, err := s.requestAuth(r, tx, true, true)
 		if err != nil {
+			if errors.Is(err, errFresh) {
+				return share.ErrVerificationRequired
+			}
 			var denied *apiError
 			if errors.As(err, &denied) {
 				return share.ErrSessionChanged

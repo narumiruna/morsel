@@ -1,7 +1,7 @@
 import { Button, Flex, Text } from "@radix-ui/themes"
 import { type FormEvent, useRef, useState } from "react"
 import { useAccountSession } from "./AccountSession"
-import { AccountError, accountRequest } from "./accountApi"
+import { AccountError, accountRequest, checkAccount } from "./accountApi"
 import type { ShareMutation } from "./ShareManagement"
 
 export function HTMLUpload({
@@ -13,7 +13,7 @@ export function HTMLUpload({
   mutate: ShareMutation
   onCreated: () => void
 }) {
-  const { expectedAccount } = useAccountSession()
+  const { expectedAccount, expire } = useAccountSession()
   const fileInput = useRef<HTMLInputElement>(null)
   const [url, setURL] = useState("")
   const [feedback, setFeedback] = useState("")
@@ -23,6 +23,27 @@ export function HTMLUpload({
     setError("")
     setURL("")
     setFeedback("")
+  }
+
+  async function copyLink(button: HTMLButtonElement) {
+    try {
+      await accountRequest("account", { expectedAccount })
+      if (!button.isConnected) return
+      checkAccount(expectedAccount)
+    } catch (failure) {
+      if (!button.isConnected || !expectedAccount.isCurrent()) return
+      if (failure instanceof AccountError && failure.status === 401) expire()
+      else setFeedback("Could not verify your account. Try again.")
+      return
+    }
+
+    let message = "Link copied."
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      message = "Select the share URL and copy it manually."
+    }
+    if (button.isConnected && expectedAccount.isCurrent()) setFeedback(message)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -140,14 +161,7 @@ export function HTMLUpload({
           <Button
             type="button"
             variant="soft"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url)
-                setFeedback("Link copied.")
-              } catch {
-                setFeedback("Select the share URL and copy it manually.")
-              }
-            }}
+            onClick={(event) => void copyLink(event.currentTarget)}
           >
             Copy HTML link
           </Button>

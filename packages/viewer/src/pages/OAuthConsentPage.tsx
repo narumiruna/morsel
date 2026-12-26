@@ -257,8 +257,8 @@ export function OAuthConsentPage({ search, hash }: { search: string; hash: strin
                   </Heading>
                   <ul className="oauth-permissions">
                     <li>
-                      Create Markdown shares (<code>create_share</code>). Anyone with a share link
-                      can read it.
+                      Create Markdown or interactive HTML shares (<code>create_share</code>). HTML
+                      can run JavaScript in a sandbox. Anyone with a share link can read it.
                     </li>
                     <li>
                       Read shares with a share token (<code>get_share</code>). Each read consumes

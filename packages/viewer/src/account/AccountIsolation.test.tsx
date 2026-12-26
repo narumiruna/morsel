@@ -461,6 +461,31 @@ describe("account response isolation", () => {
     },
   )
 
+  it("does not copy a new HTML link after a silent cookie switch", async () => {
+    const user = userEvent.setup()
+    const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
+    intercept = (path, init, id) =>
+      path === "account/shares" && init?.method === "POST"
+        ? Promise.resolve(json({ share_url: savedLink }, id, 201))
+        : undefined
+    show()
+    await user.click(await screen.findByText("Upload HTML"))
+    const source = "<title>Alpha report</title>"
+    const file = new File([source], "alpha.html", { type: "text/html" })
+    file.arrayBuffer = async () => new TextEncoder().encode(source).buffer
+    const input = screen.getByLabelText("Choose or drop an HTML file")
+    await user.upload(input, file)
+    fireEvent.submit(input.closest("form") as HTMLFormElement)
+    const copy = await screen.findByRole("button", { name: "Copy HTML link" })
+    await user.click(copy)
+    await waitFor(() => expect(clipboard).toHaveBeenCalledWith(savedLink))
+    accountID = B
+    await user.click(copy)
+    await screen.findByText(/Account: Beta/)
+    expect(clipboard).toHaveBeenCalledOnce()
+    expect(screen.queryByDisplayValue(savedLink)).not.toBeInTheDocument()
+  })
+
   it("does not copy a cached capability after a silent cookie switch", async () => {
     const user = userEvent.setup()
     const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)

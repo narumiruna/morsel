@@ -14,12 +14,13 @@ import (
 )
 
 var (
-	ErrSessionChanged     = errors.New("browser authorization changed")
-	ErrTokenCollision     = errors.New("token hash collision")
-	ErrNotFound           = errors.New("share not found")
-	ErrExpired            = errors.New("share expired")
-	ErrRevoked            = errors.New("share revoked")
-	ErrViewLimitExhausted = errors.New("share view limit exhausted")
+	ErrSessionChanged       = errors.New("browser authorization changed")
+	ErrVerificationRequired = errors.New("fresh passkey verification required")
+	ErrTokenCollision       = errors.New("token hash collision")
+	ErrNotFound             = errors.New("share not found")
+	ErrExpired              = errors.New("share expired")
+	ErrRevoked              = errors.New("share revoked")
+	ErrViewLimitExhausted   = errors.New("share view limit exhausted")
 )
 
 type PreviewMetadata struct {

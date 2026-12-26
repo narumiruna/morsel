@@ -30,6 +30,8 @@ The WebAuthn RP ID is derived from the hostname in `MORSEL_URL`, without a schem
 
 ## Interactive HTML upgrade
 
+Before upgrading, notify account owners that existing `mcp:shares` grants and API keys will allow interactive HTML publishing without new consent. Ask them to review **Account → Connected apps** and **API keys** and revoke access for any client they do not trust to publish HTML.
+
 Deploy the API and viewer together. Run migration 15 before serving requests. Existing rows default to Markdown, including rows with HTML tags. The original object keys stay unchanged: the private `.md` suffix is not a format indicator. Back up the database and any external objects together.
 
 Serve `/html-frame.html` as the bundled static file on the same origin. Preserve the server's security headers and the file's CSP meta element. A proxy that adds `X-Frame-Options: DENY` or the application shell's CSP to this path breaks the sandbox. Do not allow inline scripts on the main application to work around this.

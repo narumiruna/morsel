@@ -152,23 +152,38 @@ func TestStorageSwitchPreservesSharesAndOwners(t *testing.T) {
 }
 
 func TestBrowserUploadRechecksSessionAfterCloudWrite(t *testing.T) {
-	bucket := &testBucket{}
-	f := mcpDBOpenWithStorage(t, func(storage.Location, storage.Credentials) (storage.Client, error) {
-		return bucket, nil
-	})
-	owner := storageSession(t, f, f.accounts[0].id)
-	mcpDBStatus(t, f.do(t, "", "POST", storagePath, s3Input, owner), 200)
-	bucket.afterWrite = func() {
-		if _, err := f.pool.Exec(t.Context(), "DELETE FROM auth_sessions"); err != nil {
-			t.Error(err)
-		}
-	}
-	response := f.do(t, "", "POST", "/v1/account/shares", `{"format":"html","content":"<h1>Report</h1>"}`, owner)
-	mcpDBStatus(t, response, 401)
-	bucket.mu.Lock()
-	defer bucket.mu.Unlock()
-	if len(bucket.objects) != 0 || testdb.Count(t, f.pool, "SELECT count(*) FROM shares") != 0 {
-		t.Fatal("expired session retained a share or object")
+	for _, tc := range []struct {
+		name, change, code string
+		status             int
+	}{
+		{"logout", "DELETE FROM auth_sessions", "unauthorized", 401},
+		{"verification expired", "UPDATE auth_sessions SET verified_at=clock_timestamp()-interval '13 hours'", "verification_required", 403},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bucket := &testBucket{}
+			f := mcpDBOpenWithStorage(t, func(storage.Location, storage.Credentials) (storage.Client, error) {
+				return bucket, nil
+			})
+			owner := storageSession(t, f, f.accounts[0].id)
+			mcpDBStatus(t, f.do(t, "", "POST", storagePath, s3Input, owner), 200)
+			bucket.afterWrite = func() {
+				if _, err := f.pool.Exec(t.Context(), tc.change); err != nil {
+					t.Error(err)
+				}
+			}
+			response := f.do(t, "", "POST", "/v1/account/shares", `{"format":"html","content":"<h1>Report</h1>"}`, owner)
+			mcpDBStatus(t, response, tc.status)
+			var failure struct{ Code string }
+			mcpDBUnmarshal(t, response.body, &failure)
+			if failure.Code != tc.code {
+				t.Fatalf("got %s, want %s", failure.Code, tc.code)
+			}
+			bucket.mu.Lock()
+			defer bucket.mu.Unlock()
+			if len(bucket.objects) != 0 || testdb.Count(t, f.pool, "SELECT count(*) FROM shares") != 0 {
+				t.Fatal("expired session retained a share or object")
+			}
+		})
 	}
 }
 

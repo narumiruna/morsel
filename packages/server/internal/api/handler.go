@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -51,6 +52,14 @@ func (h *Service) GetReadiness(ctx context.Context, _ GetReadinessRequestObject)
 		return GetReadiness503JSONResponse{ServiceUnavailableJSONResponse: ServiceUnavailableJSONResponse(errorResponse(ErrorCodeServiceUnavailable, "service is not ready"))}, nil
 	}
 	return GetReadiness200JSONResponse{Status: Ok}, nil
+}
+
+// Only the browser route can require a fresh passkey during share creation.
+type browserVerificationRequired struct{}
+
+func (browserVerificationRequired) VisitCreateShareResponse(w http.ResponseWriter) error {
+	writePublicError(w, http.StatusForbidden, "verification_required", share.ErrVerificationRequired.Error())
+	return nil
 }
 
 func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObject) (CreateShareResponseObject, error) {
@@ -117,6 +126,9 @@ func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObj
 			ExpiresIn: body.ExpiresIn, MaxViews: body.MaxViews, Preview: preview,
 			TelegramInstantView: telegramInstantView,
 		})
+		if errors.Is(err, share.ErrVerificationRequired) {
+			return browserVerificationRequired{}, nil
+		}
 		if errors.Is(err, share.ErrSessionChanged) {
 			return CreateShare401JSONResponse{UnauthorizedJSONResponse: UnauthorizedJSONResponse{
 				Body: errorResponse(ErrorCodeUnauthorized, "browser authorization changed"),
