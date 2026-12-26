@@ -1,5 +1,11 @@
 # @narumitw/morsel
 
+## 0.10.0
+
+### Minor Changes
+
+- Try the film schedule at /example and open its interactive HTML calculator without creating a share.
+
 ## 0.9.0
 
 ### Minor Changes
