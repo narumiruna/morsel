@@ -6,7 +6,10 @@ export interface PreviewMetadata {
   locale?: string
 }
 
+export type ShareFormat = "markdown" | "html"
+
 export interface CreateShareRequest {
+  format?: ShareFormat
   content: string
   expires_in?: number
   max_views?: number
@@ -15,6 +18,7 @@ export interface CreateShareRequest {
 }
 
 export interface CreateShareResponse {
+  format?: ShareFormat
   id: string
   share_url: string
   created_at: string
@@ -25,6 +29,7 @@ export interface CreateShareResponse {
 }
 
 export interface Share {
+  format?: ShareFormat
   content: string
   created_at: string
   expires_at?: string | null

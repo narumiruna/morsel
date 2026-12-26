@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -53,9 +54,17 @@ func (h *Service) GetReadiness(ctx context.Context, _ GetReadinessRequestObject)
 	return GetReadiness200JSONResponse{Status: Ok}, nil
 }
 
+// Only the browser route can require a fresh passkey during share creation.
+type browserVerificationRequired struct{}
+
+func (browserVerificationRequired) VisitCreateShareResponse(w http.ResponseWriter) error {
+	writePublicError(w, http.StatusForbidden, "verification_required", share.ErrVerificationRequired.Error())
+	return nil
+}
+
 func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObject) (CreateShareResponseObject, error) {
-	accountID := authorizedAccount(ctx)
-	if accountID == uuid.Nil {
+	principal, _ := ctx.Value(principalKey{}).(trustedPrincipal)
+	if principal.accountID == uuid.Nil {
 		return CreateShare401JSONResponse{UnauthorizedJSONResponse: unauthorizedResponse()}, nil
 	}
 	if request.Body == nil {
@@ -63,7 +72,17 @@ func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObj
 	}
 	body := request.Body
 	if int64(len(body.Content)) > h.maxDocumentBytes {
-		return CreateShare413JSONResponse{ContentTooLargeJSONResponse: ContentTooLargeJSONResponse(errorResponse(ErrorCodeContentTooLarge, "Markdown content is too large"))}, nil
+		return CreateShare413JSONResponse{ContentTooLargeJSONResponse: ContentTooLargeJSONResponse(errorResponse(ErrorCodeContentTooLarge, "document content is too large"))}, nil
+	}
+	format := share.FormatMarkdown
+	if body.Format != nil {
+		if !body.Format.Valid() {
+			return createBadRequest("format must be markdown or html"), nil
+		}
+		format = string(*body.Format)
+	}
+	if format == share.FormatHTML && strings.TrimSpace(body.Content) == "" {
+		return createBadRequest("HTML content must not be empty"), nil
 	}
 	if strings.ContainsRune(body.Content, '\x00') {
 		return createBadRequest("content must not contain NUL characters"), nil
@@ -80,6 +99,9 @@ func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObj
 	}
 	telegramInstantView := body.TelegramInstantView != nil && *body.TelegramInstantView
 	if telegramInstantView {
+		if format == share.FormatHTML {
+			return createBadRequest("telegram_instant_view requires Markdown"), nil
+		}
 		if preview == nil {
 			return createBadRequest("telegram_instant_view requires preview"), nil
 		}
@@ -99,10 +121,19 @@ func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObj
 			return createInternalError(), nil
 		}
 		created, err := h.repository.Create(ctx, share.CreateParams{
-			AccountID: accountID, ID: id, TokenHash: tokenHash, LinkToken: token, Content: body.Content,
+			AccountID: principal.accountID, ConfirmSession: principal.confirmSession,
+			ID: id, TokenHash: tokenHash, LinkToken: token, Content: body.Content, Format: format,
 			ExpiresIn: body.ExpiresIn, MaxViews: body.MaxViews, Preview: preview,
 			TelegramInstantView: telegramInstantView,
 		})
+		if errors.Is(err, share.ErrVerificationRequired) {
+			return browserVerificationRequired{}, nil
+		}
+		if errors.Is(err, share.ErrSessionChanged) {
+			return CreateShare401JSONResponse{UnauthorizedJSONResponse: UnauthorizedJSONResponse{
+				Body: errorResponse(ErrorCodeUnauthorized, "browser authorization changed"),
+			}}, nil
+		}
 		if errors.Is(err, share.ErrTokenCollision) {
 			continue
 		}
@@ -112,7 +143,7 @@ func (h *Service) CreateShare(ctx context.Context, request CreateShareRequestObj
 		}
 		telemetry.SetShareID(ctx, created.ID.String())
 		return CreateShare201JSONResponse{
-			Id: created.ID, ShareUrl: share.PublicURL(h.publicViewerURL, token, created.Preview != nil), CreatedAt: created.CreatedAt,
+			Format: body.Format, Id: created.ID, ShareUrl: share.PublicURL(h.publicViewerURL, token, created.Preview != nil), CreatedAt: created.CreatedAt,
 			ExpiresAt: created.ExpiresAt, MaxViews: created.MaxViews, Preview: responsePreview(created.Preview),
 			TelegramInstantView: created.TelegramInstantView,
 		}, nil
@@ -219,9 +250,13 @@ func (h *Service) ConsumeShare(ctx context.Context, request ConsumeShareRequestO
 	}
 	telemetry.SetShareID(ctx, consumed.ID.String())
 	cacheControl := "no-store"
+	var format *ShareFormat
+	if consumed.Format == share.FormatHTML {
+		format = new(Html)
+	}
 	return ConsumeShare200JSONResponse{
 		Body: Share{
-			Content: consumed.Content, CreatedAt: consumed.CreatedAt, ExpiresAt: consumed.ExpiresAt,
+			Format: format, Content: consumed.Content, CreatedAt: consumed.CreatedAt, ExpiresAt: consumed.ExpiresAt,
 			MaxViews: consumed.MaxViews, ViewCount: consumed.ViewCount, ViewsRemaining: consumed.ViewsRemaining,
 		},
 		Headers: ConsumeShare200ResponseHeaders{CacheControl: &cacheControl},

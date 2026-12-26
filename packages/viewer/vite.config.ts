@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
 
 const contentSecurityPolicy =
-  "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://api.github.com"
+  "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://api.github.com"
 
 const apiProxy = {
   "/v1": "http://127.0.0.1:12647",
@@ -18,13 +18,28 @@ const apiProxy = {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "preview-frame-policy",
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const frame = req.url?.split("?")[0] === "/html-frame.html"
+          res.setHeader(
+            "Content-Security-Policy",
+            frame ? "frame-ancestors 'self'" : contentSecurityPolicy,
+          )
+          if (frame) res.setHeader("X-Frame-Options", "SAMEORIGIN")
+          next()
+        })
+      },
+    },
+  ],
   server: {
     proxy: apiProxy,
   },
   preview: {
     headers: {
-      "Content-Security-Policy": contentSecurityPolicy,
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
     },

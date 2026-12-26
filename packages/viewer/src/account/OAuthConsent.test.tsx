@@ -186,6 +186,9 @@ describe("OAuth consent", () => {
     expect(screen.getByText(/Persistent access: up to 30 days/)).toHaveTextContent(
       "Access tokens expire after 10 minutes.",
     )
+    expect(screen.getByText(/Create Markdown or interactive HTML shares/)).toHaveTextContent(
+      "HTML can run JavaScript in a sandbox.",
+    )
     expect(screen.getByText(/Each read consumes one view/)).toHaveTextContent("any account")
     expect(decisions()).toHaveLength(0)
     expect(startAuthentication).not.toHaveBeenCalled()

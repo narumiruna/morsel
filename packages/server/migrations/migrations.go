@@ -164,6 +164,15 @@ func applyUp(ctx context.Context, conn *pgxpool.Conn, m migration) error {
 }
 
 func applyDown(ctx context.Context, conn *pgxpool.Conn, m migration) error {
+	if m.version == 15 {
+		var retained bool
+		if err := conn.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM shares WHERE format='html')").Scan(&retained); err != nil {
+			return fmt.Errorf("check HTML downgrade: %w", err)
+		}
+		if retained {
+			return errors.New("cannot remove document format while HTML shares exist")
+		}
+	}
 	if m.version == 14 {
 		var retained bool
 		if err := conn.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM storage_locations)").Scan(&retained); err != nil {

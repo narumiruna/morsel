@@ -67,22 +67,29 @@ func (l *rateLimiter) allow(remote, kind string, now time.Time) bool {
 	l.clients[ip] = b
 	return true
 }
-func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Service) checkBrowserRequest(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.Method != "GET" {
 		if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin {
 			respondError(w, failure(403, "invalid_origin", "exact application Origin required"))
-			return
+			return false
 		}
 		if r.Method == "POST" {
 			media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			if err != nil || media != "application/json" {
 				respondError(w, failure(400, "invalid_content_type", "application/json required"))
-				return
+				return false
 			}
 		}
+	}
+	return true
+}
+
+func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !s.checkBrowserRequest(w, r) {
+		return
 	}
 	// Account reads and authenticated management requests do not spend the
 	// ceremony budget. Only passkey/setup/recovery attempts use this limiter.

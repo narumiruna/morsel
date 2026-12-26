@@ -13,6 +13,7 @@ import (
 
 func (h *Service) addMCPTools(server *mcp.Server) {
 	text := map[string]any{"type": "string"}
+	format := map[string]any{"type": "string", "enum": []string{"markdown", "html"}, "description": "Defaults to markdown. Use html for self-contained HTML with inline CSS and JavaScript in an isolated sandbox; no Telegram Instant View."}
 	preview := mcpObject(map[string]any{"title": text, "description": text, "image": text, "locale": text}, "title", "description")
 	integer := map[string]any{"type": "integer", "minimum": 1, "maximum": int64(math.MaxInt64)}
 	date := map[string]any{"type": "string", "format": "date-time"}
@@ -23,14 +24,14 @@ func (h *Service) addMCPTools(server *mcp.Server) {
 	}
 	destructive := true
 	addMCPTool(server, &mcp.Tool{
-		Name: "create_share", Description: "Create a Markdown share. Anyone with the returned share_url can read it. Do not retrieve the URL to validate it. Creation is not idempotent; do not automatically retry it.",
+		Name: "create_share", Description: "Create a Markdown or interactive HTML share. Anyone with the returned share_url can read it. Do not retrieve the URL to validate it. Creation is not idempotent; do not automatically retry it.",
 		InputSchema: mcpObject(map[string]any{
-			"content": text, "preview": preview, "telegram_instant_view": map[string]any{"type": "boolean"},
+			"content": text, "format": format, "preview": preview, "telegram_instant_view": map[string]any{"type": "boolean"},
 			"expires_in": map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": 315360000},
 			"max_views":  map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": int64(math.MaxInt64)},
 		}, "content"),
 		OutputSchema: output(mcpObject(map[string]any{
-			"id": id, "share_url": text, "created_at": date, "expires_at": date,
+			"id": id, "share_url": text, "format": format, "created_at": date, "expires_at": date,
 			"max_views": integer, "preview": preview, "telegram_instant_view": map[string]any{"type": "boolean"},
 		}, "id", "share_url", "created_at", "telegram_instant_view")),
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: new(bool)},
@@ -57,7 +58,7 @@ func (h *Service) addMCPTools(server *mcp.Server) {
 		Name: "get_share", Description: "Retrieve a share by its raw capability token, not a URL or administrative UUID. Each successful call consumes one view and can exhaust the share. Use only when retrieval is explicitly requested; do not automatically retry. A valid capability can read a share from any account.",
 		InputSchema: mcpObject(map[string]any{"token": text}, "token"),
 		OutputSchema: output(mcpObject(map[string]any{
-			"content": text, "created_at": date, "expires_at": date, "max_views": integer,
+			"content": text, "format": format, "created_at": date, "expires_at": date, "max_views": integer,
 			"view_count":      map[string]any{"type": "integer", "minimum": 0},
 			"views_remaining": map[string]any{"type": "integer", "minimum": 0},
 		}, "content", "created_at", "view_count")),

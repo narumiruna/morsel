@@ -7,8 +7,49 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/narumiruna/morsel/packages/server/internal/share"
 )
+
+// AuthorizeShareCreation checks a browser write before handing the document
+// to the same size-limited create handler as the API. Never hold a session
+// lock across a cloud upload.
+func (s *Service) AuthorizeShareCreation(w http.ResponseWriter, r *http.Request) (uuid.UUID, share.ConfirmSession) {
+	if !s.checkBrowserRequest(w, r) {
+		return uuid.Nil, nil
+	}
+	var id uuid.UUID
+	err := pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
+		u, _, err := s.requestAuth(r, tx, true, true)
+		if err != nil {
+			return err
+		}
+		id = u.ID
+		return nil
+	})
+	if err != nil {
+		respondError(w, err)
+		return uuid.Nil, nil
+	}
+	w.Header().Set("X-Morsel-Account-ID", id.String())
+	return id, func(tx pgx.Tx) error {
+		current, _, err := s.requestAuth(r, tx, true, true)
+		if err != nil {
+			if errors.Is(err, errFresh) {
+				return share.ErrVerificationRequired
+			}
+			var denied *apiError
+			if errors.As(err, &denied) {
+				return share.ErrSessionChanged
+			}
+			return err
+		}
+		if current.ID != id {
+			return share.ErrSessionChanged
+		}
+		return nil
+	}
+}
 
 func (s *Service) listShares(w http.ResponseWriter, r *http.Request) error {
 	tx, err := s.pool.Begin(r.Context())

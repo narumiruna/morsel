@@ -15,6 +15,7 @@ import { MarkdownDocument } from "../markdown/MarkdownDocument"
 import { AccountError, accountErrorMessage, accountRequest } from "./accountApi"
 import "./shareManagement.css"
 import { useAccountSession } from "./AccountSession"
+import { HTMLUpload } from "./HTMLUpload"
 import { useShareLinks } from "./useShareLinks"
 
 export type ShareStatus = "active" | "revoked" | "expired" | "view_limit_exhausted"
@@ -29,10 +30,15 @@ export type ShareMetadata = {
   status: ShareStatus
   link_available: boolean
 }
-export type ShareDetail = ShareMetadata & { content: string }
+export type ShareDetail = ShareMetadata & { content: string; format?: "html" | "markdown" }
 type SharePage = { items: ShareMetadata[]; next_cursor?: string; matching_count: number }
 export type AccountMutation = (
   action: (signal: AbortSignal, csrf: string) => Promise<void>,
+) => Promise<boolean>
+
+export type ShareMutation = (
+  action: Parameters<AccountMutation>[0],
+  label: string,
 ) => Promise<boolean>
 
 type ShareFilter = "all" | ShareStatus
@@ -66,7 +72,7 @@ export function ShareManagement({
 }: {
   busy: boolean
   canVerify: boolean
-  mutate: AccountMutation
+  mutate: ShareMutation
   onSessionExpired: () => void
   controls: ShareListState
   onControlsChange: (next: ShareListState) => void
@@ -265,7 +271,7 @@ export function ShareManagement({
         setCursors([])
         // Refresh even if a later account-list refresh fails.
         refresh()
-      })
+      }, "Revoking share…")
     } finally {
       mutationLock.current = false
       if (!signal.aborted) setRevoking(false)
@@ -301,6 +307,11 @@ export function ShareManagement({
             Refresh shares
           </Button>
         </Flex>
+        <HTMLUpload
+          disabled={busy || revoking || !canVerify}
+          mutate={mutate}
+          onCreated={resetPages}
+        />
         <details className="share-help">
           <summary>About share management</summary>
           <p>Preview does not use a view.</p>
@@ -737,14 +748,20 @@ export function ShareManagement({
               )}
               {detail && (
                 <>
-                  <MarkdownDocument content={detail.content} loadImages={false} />
+                  {detail.format === "html" ? (
+                    <pre className="raw-markdown">
+                      <code>{detail.content}</code>
+                    </pre>
+                  ) : (
+                    <MarkdownDocument content={detail.content} loadImages={false} />
+                  )}
                   <ShareFacts share={detail} />
                   <Text as="p" size="2">
                     {detail.link_available
                       ? "Use the row actions to copy or show the public URL."
                       : "The original public URL was not saved. Existing public URLs are unchanged."}{" "}
                     The share ID is not a public link. Images are not loaded in previews. Mermaid
-                    diagrams are shown as source.
+                    diagrams and interactive HTML are shown as source.
                   </Text>
                   <Button variant="soft" highContrast onClick={() => void copyID()}>
                     Copy share ID

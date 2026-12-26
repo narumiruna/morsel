@@ -461,6 +461,55 @@ describe("account response isolation", () => {
     },
   )
 
+  async function createHTMLLink() {
+    const user = userEvent.setup()
+    const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
+    intercept = (path, init, id) =>
+      path === "account/shares" && init?.method === "POST"
+        ? Promise.resolve(json({ share_url: savedLink }, id, 201))
+        : undefined
+    show()
+    await user.click(await screen.findByText("Upload HTML"))
+    const source = "<title>Alpha report</title>"
+    const file = new File([source], "alpha.html", { type: "text/html" })
+    file.arrayBuffer = async () => new TextEncoder().encode(source).buffer
+    const input = screen.getByLabelText("Choose or drop an HTML file")
+    await user.upload(input, file)
+    fireEvent.submit(input.closest("form") as HTMLFormElement)
+    const copy = await screen.findByRole("button", { name: "Copy HTML link" })
+    return { user, clipboard, copy }
+  }
+
+  it("ignores a delayed HTML copy check without resetting the next account's form", async () => {
+    const { user, clipboard, copy } = await createHTMLLink()
+    const pending = deferred<Response>()
+    let captured = false
+    intercept = (path) => {
+      if (path !== "account" || captured) return
+      captured = true
+      return pending.promise
+    }
+    await user.click(copy)
+    expect(captured).toBe(true)
+    await switchAccount()
+    await user.click(screen.getByText("Upload HTML"))
+    await user.type(screen.getByLabelText("Expires in seconds (optional)"), "600")
+    await act(async () => pending.resolve(json(identity(A), A)))
+    expect(screen.getByLabelText("Expires in seconds (optional)")).toHaveValue(600)
+    expect(clipboard).not.toHaveBeenCalled()
+  })
+
+  it("does not copy a new HTML link after a silent cookie switch", async () => {
+    const { user, clipboard, copy } = await createHTMLLink()
+    await user.click(copy)
+    await waitFor(() => expect(clipboard).toHaveBeenCalledWith(savedLink))
+    accountID = B
+    await user.click(copy)
+    await screen.findByText(/Account: Beta/)
+    expect(clipboard).toHaveBeenCalledOnce()
+    expect(screen.queryByDisplayValue(savedLink)).not.toBeInTheDocument()
+  })
+
   it("does not copy a cached capability after a silent cookie switch", async () => {
     const user = userEvent.setup()
     const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)

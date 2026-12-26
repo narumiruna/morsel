@@ -93,7 +93,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if requestPath == "/" || requestPath == "/index.html" {
+	if requestPath == "/html-frame.html" {
+		// Only this static, script-free wrapper can be framed. Its meta CSP
+		// isolates srcdoc resources without relaxing the app's script policy.
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("Cache-Control", "no-cache")
+	} else if requestPath == "/" || requestPath == "/index.html" {
 		w.Header().Set("Cache-Control", "no-cache")
 	} else if strings.HasPrefix(requestPath, "/assets/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")

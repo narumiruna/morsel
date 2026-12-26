@@ -1,6 +1,6 @@
 # Morsel
 
-Morsel is a small, self-hosted service for sharing Markdown through revocable capability URLs. One Go service exposes the API and serves the React viewer from the same origin; PostgreSQL stores account data, share metadata and, by default, Markdown. Each account can store new share bodies in private Amazon S3 or Cloudflare R2 buckets instead.
+Morsel is a small, self-hosted service for sharing Markdown and interactive HTML through revocable capability URLs. One Go service exposes the API and serves the React viewer from the same origin; PostgreSQL stores account data, share metadata and, by default, document content. Each account can store new share bodies in private Amazon S3 or Cloudflare R2 buckets instead.
 
 - Open a share or GitHub Gist URL from the homepage, or try the bundled example.
 - Sign in with a passkey to search your account's shares in `/manage/shares`, manage client keys in `/manage/api-keys`, and manage security in `/account`.
@@ -8,6 +8,7 @@ Morsel is a small, self-hosted service for sharing Markdown through revocable ca
 - As an admin, create one-use account invitation links in `/manage/invitations` and send them manually.
 - Connect native MCP clients with passkey-backed OAuth and explicit consent, or keep using API keys.
 - Create and revoke shares through REST or MCP, with optional expiration and view limits.
+- [Upload self-contained HTML](docs/usage.md#share-interactive-html) from **Shares** or send `format: "html"` via REST or MCP. Inline scripts run in a sandbox.
 - Render GitHub Flavored Markdown with syntax highlighting, KaTeX, Mermaid, and Vega-Lite charts.
 - View Markdown files from GitHub Gists without storing them in Morsel.
 - Opt in to Open Graph previews or Telegram Instant View articles.
@@ -47,7 +48,7 @@ New shares retain their original tokens in PostgreSQL so the signed-in account c
 
 The root [`compose.yaml`](compose.yaml) uses the explicitly built image, starts PostgreSQL, applies migrations, and binds Morsel to loopback. Keep `MORSEL_IMAGE=morsel:local` exported for later Compose commands. `.env` is ignored by Git; [`.env.example`](.env.example) contains no secrets. Keep the PostgreSQL password URL-safe because Compose interpolates it into a connection URL.
 
-Stop without deleting data with `docker compose down`. **`docker compose down --volumes` deletes the local database.** It does not delete objects in the cloud. For public deployment or an existing database, see [deployment and configuration](docs/deployment.md#multi-account-maintenance-upgrade). Migrations 11 and 12 require a maintenance window with all old instances stopped. Migration 12 makes the oldest existing account (`created_at, id`) the admin and the rest users; verify that UUID on a restored production copy first. Migration 13 stores OAuth clients, requests, grants, and tokens; use the [OAuth upgrade and recovery procedure](docs/deployment.md#oauth-upgrade-rollback-and-restore). Migration 14 adds optional [object storage](docs/deployment.md#private-object-storage). Implementation validation authorizes no production release.
+Stop without deleting data with `docker compose down`. **`docker compose down --volumes` deletes the local database.** It does not delete objects in the cloud. For public deployment or an existing database, see [deployment and configuration](docs/deployment.md#multi-account-maintenance-upgrade). Migrations 11 and 12 require a maintenance window with all old instances stopped. Migration 12 makes the oldest existing account (`created_at, id`) the admin and the rest users; verify that UUID on a restored production copy first. Migration 13 stores OAuth clients, requests, grants, and tokens; use the [OAuth upgrade and recovery procedure](docs/deployment.md#oauth-upgrade-rollback-and-restore). Migration 14 adds optional [object storage](docs/deployment.md#private-object-storage). [Migration 15](docs/deployment.md#interactive-html-upgrade) records the document format and keeps existing shares as Markdown. Implementation validation authorizes no production release.
 
 ## Create a share
 

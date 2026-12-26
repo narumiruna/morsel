@@ -3,7 +3,7 @@ info:
   title: Morsel API
   version: 1.0.0
   description: |
-    API for account-owned Markdown shares and public capability reads.
+    API for account-owned Markdown and HTML shares and public capability reads.
     Setup creates an admin; migration 12 promotes the oldest existing account by
     created_at, id and assigns user to the rest. All invitations create users.
     Admins can issue browser invitation links; operators can still issue raw tokens.
@@ -517,7 +517,7 @@ paths:
   /v1/shares:
     post:
       operationId: createShare
-      summary: Create a Markdown share owned by the validated key's account
+      summary: Create a Markdown or HTML share owned by the validated key's account
       security:
         - bearerAuth: []
       requestBody:
@@ -676,6 +676,45 @@ paths:
         "503":
           $ref: "#/components/responses/AccountError"
   /v1/account/shares:
+    post:
+      operationId: createAccountShare
+      summary: Create a share for the signed-in account
+      description: Requires the session cookie, exact Origin, CSRF token and passkey verification within twelve hours. Does not accept a Bearer token as authority. Do not retry automatically.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/BrowserOrigin"
+        - $ref: "#/components/parameters/BrowserCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShareRequest"
+      responses:
+        "201":
+          description: Share created. The capability appears only in share_url.
+          headers:
+            X-Morsel-Account-ID:
+              $ref: "#/components/headers/AccountIdentity"
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateShareResponse"
+        "400":
+          $ref: "#/components/responses/AccountError"
+        "401":
+          $ref: "#/components/responses/AccountError"
+        "403":
+          $ref: "#/components/responses/AccountError"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/AccountError"
     get:
       operationId: listAccountShares
       summary: List the authenticated account's shares without consuming views
@@ -752,7 +791,7 @@ paths:
         - sessionCookie: []
       responses:
         "200":
-          description: Administrative metadata and Markdown
+          description: Administrative metadata and document source
           headers:
             X-Morsel-Account-ID:
               $ref: "#/components/headers/AccountIdentity"
@@ -2166,7 +2205,7 @@ components:
         label:
           type: string
           maxLength: 80
-          description: Explicit preview title as authored plain text, or the first meaningful Markdown line converted to plain text, or Untitled. Source labels retain inline code and link labels but exclude formatting syntax, link destinations, and authored HTML. Bounded to 80 Unicode characters without changing stored source or public preview metadata.
+          description: Explicit preview title as authored plain text, or the first meaningful Markdown line converted to plain text, or Untitled. HTML shares use the document title or HTML document when no preview title is set. Source labels retain inline code and link labels but exclude formatting syntax, link destinations, and authored HTML. Bounded to 80 Unicode characters without changing stored source or public preview metadata.
         created_at:
           type: string
           format: date-time
@@ -2194,7 +2233,9 @@ components:
           properties:
             content:
               type: string
-              description: Stored Markdown, including content no longer available to public readers.
+              description: Stored source, including content no longer available to public readers.
+            format:
+              $ref: "#/components/schemas/ShareFormat"
     AccountSharePage:
       type: object
       additionalProperties: false
@@ -2401,6 +2442,10 @@ components:
         status:
           type: string
           enum: [ok]
+    ShareFormat:
+      type: string
+      enum: [markdown, html]
+      description: Omission means Markdown. Only explicit html enables sandboxed, interactive single-file HTML.
     CreateShareRequest:
       type: object
       additionalProperties: false
@@ -2408,7 +2453,9 @@ components:
       properties:
         content:
           type: string
-          description: Markdown limited by MORSEL_MAX_DOCUMENT_BYTES, measured in UTF-8 bytes.
+          description: Markdown or a self-contained HTML document, limited by MORSEL_MAX_DOCUMENT_BYTES in UTF-8 bytes.
+        format:
+          $ref: "#/components/schemas/ShareFormat"
         expires_in:
           type: integer
           format: int64
@@ -2423,7 +2470,7 @@ components:
         telegram_instant_view:
           type: boolean
           default: false
-          description: Expose a non-consuming, server-rendered article for Telegram Instant View. Requires preview and cannot be combined with expires_in or max_views because Telegram caches articles independently.
+          description: Markdown only. Expose a non-consuming, server-rendered article for Telegram Instant View. Requires preview and cannot be combined with expires_in or max_views because Telegram caches articles independently.
     PreviewMetadata:
       type: object
       additionalProperties: false
@@ -2454,6 +2501,8 @@ components:
       additionalProperties: false
       required: [id, share_url, created_at, telegram_instant_view]
       properties:
+        format:
+          $ref: "#/components/schemas/ShareFormat"
         id:
           type: string
           format: uuid
@@ -2480,6 +2529,8 @@ components:
       additionalProperties: false
       required: [content, created_at, view_count]
       properties:
+        format:
+          $ref: "#/components/schemas/ShareFormat"
         content:
           type: string
         created_at:
@@ -2621,7 +2672,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     ContentTooLarge:
-      description: Request or Markdown content exceeded configured limits
+      description: Request or document content exceeded configured limits
       content:
         application/json:
           schema:

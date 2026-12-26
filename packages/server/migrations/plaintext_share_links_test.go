@@ -61,6 +61,10 @@ func TestPlaintextLinksMigrationPreservesExistingShares(t *testing.T) {
 	if err := migrations.Run(ctx, pool, migrations.Up, 1); err != nil {
 		t.Fatal(err)
 	}
+	testdb.Account(t, pool)
+	if err := migrations.Run(ctx, pool, migrations.Up, 0); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := share.NewPostgresRepository(pool).Consume(ctx, hash); err != nil {
 		t.Fatal("migration changed public capability access")
 	}

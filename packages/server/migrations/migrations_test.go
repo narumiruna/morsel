@@ -19,6 +19,10 @@ func TestMigrationsUpDownUpAndIdempotence(t *testing.T) {
 		t.Fatalf("second up: %v", err)
 	}
 	if err := migrations.Run(ctx, pool, migrations.Down, 1); err != nil {
+		t.Fatalf("down share format migration: %v", err)
+	}
+	assertMigrationState(t, pool, 14)
+	if err := migrations.Run(ctx, pool, migrations.Down, 1); err != nil {
 		t.Fatalf("down object storage migration: %v", err)
 	}
 	assertMigrationState(t, pool, 13)

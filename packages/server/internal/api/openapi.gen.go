@@ -69,22 +69,46 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ShareFormat.
+const (
+	Html     ShareFormat = "html"
+	Markdown ShareFormat = "markdown"
+)
+
+// Valid indicates whether the value is a known member of the ShareFormat enum.
+func (e ShareFormat) Valid() bool {
+	switch e {
+	case Html:
+		return true
+	case Markdown:
+		return true
+	default:
+		return false
+	}
+}
+
 // CreateShareRequest defines model for CreateShareRequest.
 type CreateShareRequest struct {
-	// Content Markdown limited by MORSEL_MAX_DOCUMENT_BYTES, measured in UTF-8 bytes.
-	Content   string           `json:"content"`
-	ExpiresIn *int64           `json:"expires_in,omitempty"`
-	MaxViews  *int64           `json:"max_views,omitempty"`
-	Preview   *PreviewMetadata `json:"preview,omitempty"`
+	// Content Markdown or a self-contained HTML document, limited by MORSEL_MAX_DOCUMENT_BYTES in UTF-8 bytes.
+	Content   string `json:"content"`
+	ExpiresIn *int64 `json:"expires_in,omitempty"`
 
-	// TelegramInstantView Expose a non-consuming, server-rendered article for Telegram Instant View. Requires preview and cannot be combined with expires_in or max_views because Telegram caches articles independently.
+	// Format Omission means Markdown. Only explicit html enables sandboxed, interactive single-file HTML.
+	Format   *ShareFormat     `json:"format,omitempty"`
+	MaxViews *int64           `json:"max_views,omitempty"`
+	Preview  *PreviewMetadata `json:"preview,omitempty"`
+
+	// TelegramInstantView Markdown only. Expose a non-consuming, server-rendered article for Telegram Instant View. Requires preview and cannot be combined with expires_in or max_views because Telegram caches articles independently.
 	TelegramInstantView *bool `json:"telegram_instant_view,omitempty"`
 }
 
 // CreateShareResponse defines model for CreateShareResponse.
 type CreateShareResponse struct {
-	CreatedAt           time.Time          `json:"created_at"`
-	ExpiresAt           *time.Time         `json:"expires_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Format Omission means Markdown. Only explicit html enables sandboxed, interactive single-file HTML.
+	Format              *ShareFormat       `json:"format,omitempty"`
 	Id                  openapi_types.UUID `json:"id"`
 	MaxViews            *int64             `json:"max_views,omitempty"`
 	Preview             *PreviewMetadata   `json:"preview,omitempty"`
@@ -126,13 +150,19 @@ type PreviewMetadata struct {
 
 // Share defines model for Share.
 type Share struct {
-	Content        string     `json:"content"`
-	CreatedAt      time.Time  `json:"created_at"`
-	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
-	MaxViews       *int64     `json:"max_views,omitempty"`
-	ViewCount      int64      `json:"view_count"`
-	ViewsRemaining *int64     `json:"views_remaining,omitempty"`
+	Content   string     `json:"content"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Format Omission means Markdown. Only explicit html enables sandboxed, interactive single-file HTML.
+	Format         *ShareFormat `json:"format,omitempty"`
+	MaxViews       *int64       `json:"max_views,omitempty"`
+	ViewCount      int64        `json:"view_count"`
+	ViewsRemaining *int64       `json:"views_remaining,omitempty"`
 }
+
+// ShareFormat Omission means Markdown. Only explicit html enables sandboxed, interactive single-file HTML.
+type ShareFormat string
 
 // ShareToken Canonical 43-character unpadded Base64URL or 64-character lowercase hex share token.
 type ShareToken = string
@@ -172,7 +202,7 @@ type ServerInterface interface {
 	// GetReadiness Report PostgreSQL readiness
 	// (GET /readyz)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
-	// CreateShare Create a Markdown share owned by the validated key's account
+	// CreateShare Create a Markdown or HTML share owned by the validated key's account
 	// (POST /v1/shares)
 	CreateShare(w http.ResponseWriter, r *http.Request)
 	// RevokeShare Idempotently revoke an owned share
@@ -198,7 +228,7 @@ func (_ Unimplemented) GetReadiness(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateShare Create a Markdown share owned by the validated key's account
+// CreateShare Create a Markdown or HTML share owned by the validated key's account
 // (POST /v1/shares)
 func (_ Unimplemented) CreateShare(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -799,7 +829,7 @@ type StrictServerInterface interface {
 	// GetReadiness Report PostgreSQL readiness
 	// (GET /readyz)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
-	// CreateShare Create a Markdown share owned by the validated key's account
+	// CreateShare Create a Markdown or HTML share owned by the validated key's account
 	// (POST /v1/shares)
 	CreateShare(ctx context.Context, request CreateShareRequestObject) (CreateShareResponseObject, error)
 	// RevokeShare Idempotently revoke an owned share

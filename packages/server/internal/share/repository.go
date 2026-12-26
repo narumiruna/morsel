@@ -14,11 +14,13 @@ import (
 )
 
 var (
-	ErrTokenCollision     = errors.New("token hash collision")
-	ErrNotFound           = errors.New("share not found")
-	ErrExpired            = errors.New("share expired")
-	ErrRevoked            = errors.New("share revoked")
-	ErrViewLimitExhausted = errors.New("share view limit exhausted")
+	ErrSessionChanged       = errors.New("browser authorization changed")
+	ErrVerificationRequired = errors.New("fresh passkey verification required")
+	ErrTokenCollision       = errors.New("token hash collision")
+	ErrNotFound             = errors.New("share not found")
+	ErrExpired              = errors.New("share expired")
+	ErrRevoked              = errors.New("share revoked")
+	ErrViewLimitExhausted   = errors.New("share view limit exhausted")
 )
 
 type PreviewMetadata struct {
@@ -28,7 +30,13 @@ type PreviewMetadata struct {
 	Locale      string
 }
 
+const (
+	FormatMarkdown = "markdown"
+	FormatHTML     = "html"
+)
+
 type Share struct {
+	Format              string
 	ID                  uuid.UUID
 	Content             string
 	CreatedAt           time.Time
@@ -41,7 +49,13 @@ type Share struct {
 	TelegramInstantView bool
 }
 
+// ConfirmSession repeats browser authorization in the insert transaction
+// after any object upload. Bearer writes do not have a browser session.
+type ConfirmSession func(pgx.Tx) error
+
 type CreateParams struct {
+	ConfirmSession      ConfirmSession
+	Format              string
 	AccountID           uuid.UUID
 	ID                  uuid.UUID
 	TokenHash           [32]byte
@@ -80,6 +94,9 @@ func (r *PostgresRepository) Create(ctx context.Context, p CreateParams) (Share,
 	if p.AccountID == uuid.Nil {
 		return Share{}, errors.New("share account is required")
 	}
+	if p.Format == "" {
+		p.Format = FormatMarkdown
+	}
 	obj, client, err := r.upload(ctx, p)
 	if err != nil {
 		return Share{}, err
@@ -91,10 +108,10 @@ func (r *PostgresRepository) Create(ctx context.Context, p CreateParams) (Share,
 	const query = `
 		INSERT INTO shares (id, token_hash, content, expires_at, max_views, preview_title, preview_description,
 			preview_image, preview_locale, telegram_instant_view, admin_label, link_token, account_id,
-			storage_id, object_id, object_size, object_sha256)
+			storage_id, object_id, object_size, object_sha256, format)
 		VALUES ($1, $2, $3,
 			CASE WHEN $4::bigint IS NULL THEN NULL ELSE statement_timestamp() + make_interval(secs => $4::double precision) END,
-			$5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''), $13, $14, $15, $16, $17)
+			$5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''), $13, $14, $15, $16, $17, $18)
 		RETURNING id, created_at, expires_at, max_views, view_count, revoked_at,
 			preview_title, preview_description, preview_image, preview_locale, telegram_instant_view`
 	var previewTitle, previewDescription, previewImage, previewLocale *string
@@ -110,24 +127,39 @@ func (r *PostgresRepository) Create(ctx context.Context, p CreateParams) (Share,
 	}
 	var result Share
 	result.Content = p.Content
-	err = r.pool.QueryRow(ctx, query, p.ID, p.TokenHash[:], body, p.ExpiresIn, p.MaxViews,
-		previewTitle, previewDescription, previewImage, previewLocale, p.TelegramInstantView, NormalizeLabel(p.Content, previewTitle), p.LinkToken, p.AccountID,
-		obj.location, obj.id, obj.size, obj.digest).Scan(
-		&result.ID, &result.CreatedAt, &result.ExpiresAt, &result.MaxViews,
-		&result.ViewCount, &result.RevokedAt, &previewTitle, &previewDescription, &previewImage, &previewLocale,
-		&result.TelegramInstantView,
-	)
+	result.Format = p.Format
+	label := p.label(previewTitle)
+	attempted := false
+	insert := func(db queryRower) error {
+		attempted = true
+		return db.QueryRow(ctx, query, p.ID, p.TokenHash[:], body, p.ExpiresIn, p.MaxViews,
+			previewTitle, previewDescription, previewImage, previewLocale, p.TelegramInstantView, label, p.LinkToken, p.AccountID,
+			obj.location, obj.id, obj.size, obj.digest, p.Format).Scan(
+			&result.ID, &result.CreatedAt, &result.ExpiresAt, &result.MaxViews,
+			&result.ViewCount, &result.RevokedAt, &previewTitle, &previewDescription, &previewImage, &previewLocale,
+			&result.TelegramInstantView,
+		)
+	}
+	if p.ConfirmSession == nil {
+		err = insert(r.pool)
+	} else {
+		err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+			if err := p.ConfirmSession(tx); err != nil {
+				return err
+			}
+			return insert(tx)
+		})
+	}
 	if err != nil {
 		var pgErr *pgconn.PgError
 		// An ambiguous transport error may mean the insert committed. Never
 		// delete a potentially referenced object in that case.
-		if errors.As(err, &pgErr) {
-			if client != nil {
-				_ = storage.Delete(ctx, client, obj.key())
-			}
-			if pgErr.Code == "23505" && pgErr.ConstraintName == "shares_token_hash_key" {
-				return Share{}, ErrTokenCollision
-			}
+		rejected := errors.As(err, &pgErr)
+		if client != nil && (!attempted || rejected) {
+			_ = storage.Delete(ctx, client, obj.key())
+		}
+		if rejected && pgErr.Code == "23505" && pgErr.ConstraintName == "shares_token_hash_key" {
+			return Share{}, ErrTokenCollision
 		}
 		return Share{}, fmt.Errorf("insert share: %w", err)
 	}
@@ -173,7 +205,6 @@ func (r *PostgresRepository) Consume(ctx context.Context, tokenHash [32]byte) (S
 }
 
 func (r *PostgresRepository) consume(ctx context.Context, tokenHash [32]byte, objectID *uuid.UUID) (Share, error) {
-	// Inline capabilities also work on pre-object-storage schemas.
 	body := "content IS NOT NULL"
 	args := []any{tokenHash[:]}
 	if objectID != nil {
@@ -188,11 +219,11 @@ func (r *PostgresRepository) consume(ctx context.Context, tokenHash [32]byte, ob
 		  AND (expires_at IS NULL OR expires_at > statement_timestamp())
 		  AND (max_views IS NULL OR view_count < max_views)
 		RETURNING id, COALESCE(content, ''), created_at, expires_at, max_views, view_count,
-			CASE WHEN max_views IS NULL THEN NULL ELSE max_views - view_count END, revoked_at`
+			CASE WHEN max_views IS NULL THEN NULL ELSE max_views - view_count END, revoked_at, format`
 	var result Share
 	err := r.pool.QueryRow(ctx, query, args...).Scan(
 		&result.ID, &result.Content, &result.CreatedAt, &result.ExpiresAt, &result.MaxViews,
-		&result.ViewCount, &result.ViewsRemaining, &result.RevokedAt,
+		&result.ViewCount, &result.ViewsRemaining, &result.RevokedAt, &result.Format,
 	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Share{}, fmt.Errorf("consume share: %w", err)
@@ -284,9 +315,11 @@ func (r *PostgresRepository) Revoke(ctx context.Context, accountID, id uuid.UUID
 	return revoke(ctx, r.pool, accountID, id)
 }
 
-func revoke(ctx context.Context, db interface {
+type queryRower interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
-}, accountID, id uuid.UUID) (bool, error) {
+}
+
+func revoke(ctx context.Context, db queryRower, accountID, id uuid.UUID) (bool, error) {
 	if accountID == uuid.Nil {
 		return false, errors.New("share account is required")
 	}
