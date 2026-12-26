@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import axe from "axe-core"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import * as renderer from "../markdown/mermaidRenderer"
 import { ThemeProvider } from "../theme"
 import { SettingsPage } from "./SettingsPage"
 
@@ -14,58 +15,83 @@ function renderSettings() {
 }
 
 describe("SettingsPage", () => {
-  it("offers accessible reader settings without account or network access", async () => {
+  beforeEach(() => {
+    vi.spyOn(renderer, "renderMermaid").mockResolvedValue("<svg><text>Workflow</text></svg>")
+  })
+
+  it("offers accessible reader settings and a local Markdown and Mermaid sample", async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal("fetch", fetchMock)
     const { container } = renderSettings()
     expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-    expect(screen.getByRole("heading", { name: "Themes", level: 2 })).toBeVisible()
     expect(screen.queryByRole("heading", { name: "Mermaid styles" })).not.toBeInTheDocument()
-    const theme = screen.getByRole("combobox", { name: "Theme" })
-    expect(theme).toHaveTextContent("Modern minimal")
-    expect(theme).toHaveAccessibleDescription(/System follows your device/)
-    expect(theme).toHaveAccessibleDescription(/Hand-drawn in Soft reading/)
-    expect(screen.getAllByRole("combobox")).toEqual([theme])
+    const themes = screen.getByRole("group", { name: "Theme" })
+    expect(within(themes).getAllByRole("radio")).toHaveLength(10)
+    expect(within(themes).getByRole("radio", { name: "Modern minimal" })).toBeChecked()
+    expect(themes).toHaveAccessibleDescription(/System follows your device/)
+    const preview = within(screen.getByRole("region", { name: "Theme preview" }))
+    expect(preview.getByRole("heading", { name: "Publish a note" })).toBeVisible()
+    expect(preview.getByText("update.md", { selector: "code" })).toBeVisible()
+    expect(preview.getByText("release notes", { selector: "strong" })).toBeVisible()
+    const figure = preview.getByRole("figure")
+    expect(within(figure).getByText("Classic")).toBeVisible()
+    expect(preview.getByRole("link")).toHaveAttribute("href", `#${figure.id}`)
+    expect(await within(figure).findByText("Workflow")).toBeVisible()
     expect(await axe.run(container).then((result) => result.violations)).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("offers every theme and applies changes immediately", async () => {
+  it("updates the site, sample and storage together without applying a hovered theme", async () => {
     const { container } = renderSettings()
     const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "Modern minimal",
-      "Architectural drafting",
-      "Modern gallery",
-      "Soft reading",
-      "System",
-      "Light",
-      "Sepia",
-      "Sage",
-      "Dark",
-      "Midnight",
-    ])
-    await user.click(screen.getByRole("option", { name: "Architectural drafting" }))
-    expect(localStorage.getItem("morsel-theme")).toBe("drafting")
-    expect(container.querySelector('[data-theme-mode="drafting"]')).toBeInTheDocument()
+    const reading = screen.getByRole("radio", { name: "Soft reading" })
+    await user.hover(reading)
+    expect(reading).not.toBeChecked()
+    expect(localStorage.getItem("morsel-theme")).toBeNull()
+    await user.click(reading)
+    expect(reading).toBeChecked()
+    expect(localStorage.getItem("morsel-theme")).toBe("reading")
+    expect(container.querySelector('[data-theme-mode="reading"]')).toBeInTheDocument()
+    const preview = screen.getByRole("region", { name: "Theme preview" })
+    expect(preview).toHaveTextContent("Soft reading")
+    expect(preview).toHaveTextContent("Hand-drawn")
+    expect(renderer.renderMermaid).toHaveBeenLastCalledWith(expect.any(String), "light", "reading")
+  })
+
+  it("ignores late renders and keeps the example readable if Mermaid fails", async () => {
+    let finish!: (svg: string) => void
+    vi.mocked(renderer.renderMermaid)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      )
+      .mockRejectedValueOnce(new Error("Render failed"))
+    renderSettings()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
+    const diagram = screen.getByRole("img", { name: "Draft, then review, then publish" })
+    expect(diagram).toHaveTextContent("Draft → Review → Publish")
+    await act(async () => finish("<svg><text>Old theme</text></svg>"))
+    expect(diagram).toHaveTextContent("Draft → Review → Publish")
+    await user.click(screen.getByRole("radio", { name: "Soft reading" }))
+    expect(await screen.findByText("Workflow")).toBeVisible()
   })
 
   it("restores the saved theme after the settings page remounts", async () => {
     const first = renderSettings()
-    const user = userEvent.setup()
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Midnight" }))
+    await userEvent.setup().click(screen.getByRole("radio", { name: "Midnight" }))
     first.unmount()
     const second = renderSettings()
-    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("Midnight")
+    expect(screen.getByRole("radio", { name: "Midnight" })).toBeChecked()
     expect(second.container.querySelector('[data-appearance="dark"]')).toBeInTheDocument()
   })
 
   it("uses the default theme for an invalid saved value", () => {
     localStorage.setItem("morsel-theme", "invalid")
     renderSettings()
-    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("Modern minimal")
+    expect(screen.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
   })
 
   it("keeps the theme usable when browser storage is unavailable", async () => {
@@ -75,14 +101,10 @@ describe("SettingsPage", () => {
       })
     }
     const { container } = renderSettings()
-    const user = userEvent.setup()
-    const theme = screen.getByRole("combobox", { name: "Theme" })
-    expect(theme).toHaveTextContent("Modern minimal")
-    await user.click(theme)
-    await user.click(screen.getByRole("option", { name: "Soft reading" }))
-    expect(theme).toHaveTextContent("Soft reading")
-    await waitFor(() =>
-      expect(container.querySelector('[data-theme-mode="reading"]')).toBeInTheDocument(),
-    )
+    expect(screen.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
+    const reading = screen.getByRole("radio", { name: "Soft reading" })
+    await userEvent.setup().click(reading)
+    expect(reading).toBeChecked()
+    expect(container.querySelector('[data-theme-mode="reading"]')).toBeInTheDocument()
   })
 })

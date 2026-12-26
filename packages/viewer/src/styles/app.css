@@ -48,7 +48,8 @@ summary {
   --focus-8: var(--theme-focus);
 }
 
-body:has(.morsel-theme[data-theme-mode="minimal"]) :is(.radix-themes, .tooltip) {
+body:has(.morsel-theme[data-theme-mode="minimal"]) :is(.radix-themes, .tooltip),
+.theme-swatch[data-swatch="minimal"] {
   --color-background: #fff;
   --gray-12: #1b222d;
   --gray-11: #596576;
@@ -61,7 +62,8 @@ body:has(.morsel-theme[data-theme-mode="minimal"]) :is(.radix-themes, .tooltip) 
   --heading-letter-spacing: -0.04em;
 }
 
-body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip) {
+body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip),
+.theme-swatch[data-swatch="drafting"] {
   --color-background: #fcfdff;
   --gray-12: #1c4367;
   --gray-11: #45617c;
@@ -76,7 +78,8 @@ body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip)
   --article-h2-size: 1.25rem;
 }
 
-body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip) {
+body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip),
+.theme-swatch[data-swatch="gallery"] {
   --color-background: #fcfaf5;
   --gray-12: #352f2a;
   --gray-11: #716254;
@@ -93,7 +96,8 @@ body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip) 
   --article-size: clamp(1.125rem, 1.05rem + 0.2vw, 1.1875rem);
 }
 
-body:has(.morsel-theme[data-theme-mode="reading"]) :is(.radix-themes, .tooltip) {
+body:has(.morsel-theme[data-theme-mode="reading"]) :is(.radix-themes, .tooltip),
+.theme-swatch[data-swatch="reading"] {
   --color-background: #f6f9f4;
   --gray-12: #254338;
   --gray-11: #4c695c;
@@ -481,21 +485,24 @@ body:has(.morsel-theme[data-theme-mode="gallery"]) .markdown-document h1::before
   color-scheme: dark;
 }
 
-body:has(.morsel-theme[data-theme-mode="sepia"]) .radix-themes {
+body:has(.morsel-theme[data-theme-mode="sepia"]) .radix-themes,
+.theme-swatch[data-swatch="sepia"] {
   --color-background: #f4ecd8;
   --color-panel-solid: #fbf7ec;
   --color-panel-translucent: rgb(251 247 236 / 92%);
   --theme-code-background: #ede2c8;
 }
 
-body:has(.morsel-theme[data-theme-mode="sage"]) .radix-themes {
+body:has(.morsel-theme[data-theme-mode="sage"]) .radix-themes,
+.theme-swatch[data-swatch="sage"] {
   --color-background: #edf3ea;
   --color-panel-solid: #f8fbf6;
   --color-panel-translucent: rgb(248 251 246 / 92%);
   --theme-code-background: #e4ede1;
 }
 
-body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes {
+body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes,
+.theme-swatch[data-swatch="midnight"] {
   --color-background: #0e171f;
   --color-panel-solid: #14212b;
   --color-panel-translucent: rgb(20 33 43 / 92%);

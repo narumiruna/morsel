@@ -1,6 +1,7 @@
 import type { DiagramTheme } from "@narumitw/diagram-viewer"
-import { Select, Theme, type ThemeProps } from "@radix-ui/themes"
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
+import { CheckIcon } from "@radix-ui/react-icons"
+import { Theme, type ThemeProps } from "@radix-ui/themes"
+import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react"
 
 export type Appearance = "light" | "dark"
 
@@ -47,7 +48,7 @@ const storageKey = "morsel-theme"
 const AppearanceContext = createContext<Appearance>("light")
 const ThemeControlContext = createContext<{
   mode: ThemeMode
-  updateMode: (next: string) => void
+  updateMode: (next: ThemeMode) => void
 }>({ mode: defaultMode, updateMode: () => {} })
 
 export function useAppearance(): Appearance {
@@ -77,22 +78,42 @@ function initialMode(): ThemeMode {
   }
 }
 
+export function useThemeLabel() {
+  const { mode } = useContext(ThemeControlContext)
+  const appearance = useAppearance()
+  if (mode === "system") return appearance === "dark" ? "System (Dark)" : "System (Light)"
+  return themeOptions.find((option) => option.value === mode)?.label
+}
+
 export function ThemeControl({ descriptionId }: { descriptionId?: string }) {
   const { mode, updateMode } = useContext(ThemeControlContext)
+  const group = useId()
+  const selected = themeOptions.findIndex((option) => option.value === mode)
   return (
-    <div className="settings-control">
-      <span>Theme</span>
-      <Select.Root value={mode} onValueChange={updateMode}>
-        <Select.Trigger aria-label="Theme" aria-describedby={descriptionId} />
-        <Select.Content>
-          {themeOptions.map((option) => (
-            <Select.Item key={option.value} value={option.value}>
-              {option.label}
-            </Select.Item>
-          ))}
-        </Select.Content>
-      </Select.Root>
-    </div>
+    <fieldset className="theme-control" aria-describedby={descriptionId}>
+      <legend>
+        Theme
+        <span aria-hidden="true">
+          {selected + 1} / {themeOptions.length}
+        </span>
+      </legend>
+      <div className="theme-options">
+        {themeOptions.map(({ value, label }) => (
+          <label key={value} className="theme-option">
+            <input
+              type="radio"
+              name={group}
+              value={value}
+              checked={value === mode}
+              onChange={() => updateMode(value)}
+            />
+            <span aria-hidden="true" className="theme-swatch" data-swatch={value} />
+            <span>{label}</span>
+            <CheckIcon className="theme-check" aria-hidden="true" />
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -109,8 +130,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const palette = themePresets[mode === "system" ? (systemDark ? "dark" : "light") : mode]
   const { appearance } = palette
-  const updateMode = (next: string) => {
-    if (!isThemeMode(next)) return
+  const updateMode = (next: ThemeMode) => {
     try {
       localStorage.setItem(storageKey, next)
     } catch {

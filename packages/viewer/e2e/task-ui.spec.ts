@@ -299,7 +299,7 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`home-${width}-${theme}`, { path: homePath, contentType: "image/png" })
       await page.getByRole("banner").getByRole("link", { name: "Shares", exact: true }).click()
       await page.getByRole("banner").getByRole("link", { name: "Settings", exact: true }).click()
-      await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible()
+      await expect(page.getByRole("group", { name: "Theme", exact: true })).toBeVisible()
       await page.mouse.move(0, 0)
       const sections = page.getByRole("navigation", { name: "Settings sections" })
       await expect(sections.getByRole("link", { name: "Invitations" })).toBeVisible()
@@ -719,7 +719,7 @@ test("one-time keys warn before links and native history navigation discard them
   await page.evaluate(() => history.back())
   await (await accepted).accept()
   await expect(page).toHaveURL(/\/settings$/)
-  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible()
+  await expect(page.getByRole("group", { name: "Theme", exact: true })).toBeVisible()
   await expect(page.getByLabel("New API key", { exact: true })).toHaveCount(0)
   expect(
     await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage)),

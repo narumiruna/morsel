@@ -465,7 +465,7 @@ describe("App", () => {
     await userEvent.setup().click(screen.getByRole("link", { name: "Settings" }))
     expect(window.location.pathname).toBe("/settings")
     expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole("combobox", { name: "Theme" })).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/v1/account")
@@ -495,8 +495,7 @@ describe("App", () => {
       renderApp()
       expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
       const user = userEvent.setup()
-      await user.click(screen.getByRole("combobox", { name: "Theme" }))
-      await user.click(screen.getByRole("option", { name: "Sepia" }))
+      await user.click(screen.getByRole("radio", { name: "Sepia" }))
       expect(localStorage.getItem("morsel-theme")).toBe("sepia")
       expect(window.location.pathname).toBe("/settings")
       expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument()
@@ -551,7 +550,7 @@ describe("App", () => {
       ).not.toBeInTheDocument()
       expect(main().getByRole("link", { name: "Shares" })).toHaveAttribute("aria-current", "page")
       await user.click(main().getByRole("link", { name: "Settings" }))
-      expect(screen.getByRole("combobox", { name: "Theme" })).toBeVisible()
+      expect(screen.getByRole("group", { name: "Theme" })).toBeVisible()
       expect(screen.getByRole("button", { name: "Account" })).toBeVisible()
       expect(navigation().queryByRole("link", { name: "Invitations" }) !== null).toBe(
         role === "admin",
@@ -573,7 +572,7 @@ describe("App", () => {
       expect(screen.queryByRole("link", { name: "Invitations" })).not.toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument()
     })
-    expect(screen.getByRole("combobox", { name: "Theme" })).toBeVisible()
+    expect(screen.getByRole("group", { name: "Theme" })).toBeVisible()
     expect(window.location.pathname).toBe("/settings")
     expect(fetchMock.mock.calls.every(([url]) => url === "/v1/account")).toBe(true)
     await userEvent.setup().click(screen.getByRole("link", { name: "Security" }))
@@ -593,7 +592,7 @@ describe("App", () => {
     expect(screen.getByLabelText("New API key")).toHaveValue("raw-one-time-key")
     confirm.mockReturnValue(true)
     await user.click(screen.getByRole("link", { name: "Settings" }))
-    expect(screen.getByRole("combobox", { name: "Theme" })).toBeVisible()
+    expect(screen.getByRole("group", { name: "Theme" })).toBeVisible()
     expect(screen.queryByLabelText("New API key")).not.toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "API keys" }))
     await screen.findByRole("heading", { name: "API keys" })
@@ -693,8 +692,7 @@ describe("App", () => {
 
     const user = userEvent.setup()
     await user.click(screen.getByRole("link", { name: "Settings" }))
-    await user.click(screen.getByRole("combobox", { name: "Theme" }))
-    await user.click(screen.getByRole("option", { name: "Dark" }))
+    await user.click(screen.getByRole("radio", { name: "Dark" }))
     await waitFor(() =>
       expect(container.querySelector('[data-theme-mode="dark"]')).toBeInTheDocument(),
     )

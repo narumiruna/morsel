@@ -68,7 +68,7 @@ describe("ThemeProvider appearance context", () => {
       </ThemeProvider>,
     )
 
-    expect(screen.getByRole("combobox", { name: "Theme" })).toHaveTextContent("Modern minimal")
+    expect(screen.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
     expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
     expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("minimal")
     setDark(false)
@@ -84,15 +84,12 @@ describe("ThemeProvider appearance context", () => {
       </ThemeProvider>,
     )
     const user = userEvent.setup()
-    const theme = screen.getByRole("combobox", { name: "Theme" })
-    await user.click(theme)
-    await user.click(screen.getByRole("option", { name: "Modern gallery" }))
+    await user.click(screen.getByRole("radio", { name: "Modern gallery" }))
     expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("gallery")
     expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
     expect(localStorage.getItem("morsel-theme")).toBe("gallery")
 
-    await user.click(theme)
-    await user.click(screen.getByRole("option", { name: "Light" }))
+    await user.click(screen.getByRole("radio", { name: "Light" }))
     expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("light")
     expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
   })

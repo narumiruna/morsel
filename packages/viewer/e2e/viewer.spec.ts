@@ -301,8 +301,7 @@ test("Gist actions follow keyboard selection in Raw without another GitHub reque
   await expect(banner.getByRole("status")).toHaveText("URL copied")
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readerURL)
   await banner.getByRole("link", { name: "Settings" }).click()
-  await page.getByRole("combobox", { name: "Theme", exact: true }).click()
-  await page.getByRole("option", { name: "Modern gallery" }).click()
+  await page.getByRole("radio", { name: "Modern gallery" }).check()
   await page.goBack()
   await expect(fileSelector).toContainText("charts.md")
   await expect(page.getByRole("heading", { name: "Gist Charts" })).toBeVisible()
@@ -337,7 +336,6 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
   await page.goto(`/gist/#${gist}`)
   await expect(page.getByRole("heading", { name: "First document" })).toBeVisible()
 
-  const theme = page.getByRole("combobox", { name: "Theme" })
   const themeRoot = page.locator(".morsel-theme")
   const portal = page.locator(".rt-SelectContent")
   const panelColor = (locator: Locator) =>
@@ -355,15 +353,10 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
   ] as const) {
     await page.getByRole("link", { name: "Settings", exact: true }).click()
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-    await theme.click()
-    await page.getByRole("option", { name: label, exact: true }).click()
+    await page.getByRole("radio", { name: label, exact: true }).check()
     await expect(themeRoot).toHaveAttribute("data-theme-mode", mode)
     const expected = legacyColor ?? (await panelColor(themeRoot))
     expect(expected).not.toBe("")
-    await theme.click()
-    await expect(portal).toBeVisible()
-    await expect.poll(() => panelColor(portal)).toBe(expected)
-    await page.keyboard.press("Escape")
 
     await page.goBack()
     await expect(page.getByRole("heading", { name: "First document" })).toBeVisible()
