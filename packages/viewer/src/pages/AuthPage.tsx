@@ -98,7 +98,7 @@ export function AuthPage({
     <>
       <AppHeader />
       <main className="app-shell">
-        <div className="account-page">
+        <div className="account-page auth-page">
           <Heading as="h1" tabIndex={-1} ref={heading}>
             {title}
           </Heading>
@@ -125,7 +125,7 @@ export function AuthPage({
               </Text>
             ) : mode === "login" ? (
               <>
-                <Button disabled={busy || !supported} onClick={() => void submit()}>
+                <Button highContrast disabled={busy || !supported} onClick={() => void submit()}>
                   Sign in with passkey
                 </Button>
                 <Text as="p">
@@ -189,6 +189,7 @@ export function AuthPage({
                   />
                   <Button
                     type="submit"
+                    highContrast
                     disabled={
                       !token.trim() ||
                       !name.trim() ||

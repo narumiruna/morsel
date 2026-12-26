@@ -8,11 +8,15 @@
   font-size: var(--font-size-2);
 }
 
-.html-upload summary {
+.html-upload summary,
+.share-help summary {
   width: fit-content;
   cursor: pointer;
+  color: var(--gray-12);
+}
+
+.html-upload summary {
   font-weight: 600;
-  color: var(--accent-11);
 }
 
 .html-upload fieldset,
@@ -41,12 +45,6 @@
 .account-shares .share-help {
   margin-block: 0.5rem;
   font-size: var(--font-size-2);
-}
-
-.account-shares .share-help summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--accent-12);
 }
 
 .account-shares .share-controls {
@@ -177,12 +175,19 @@
 
 .account-shares .share-preview-link {
   display: block;
-  color: var(--accent-12);
-  text-decoration: none;
+  color: var(--gray-12);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
-.account-shares .share-preview-link:hover {
-  text-decoration: underline;
+.account-shares :is(summary, .share-preview-link):focus-visible {
+  color: var(--accent-12);
+}
+
+@media (hover: hover) {
+  .account-shares :is(summary, .share-preview-link):hover {
+    color: var(--accent-12);
+  }
 }
 
 .account-shares .share-preview-link span {
@@ -209,6 +214,12 @@
 .account-shares .share-actions button {
   min-height: 2.25rem;
   padding-inline: 0.5rem;
+}
+
+.account-shares .share-copy-link:enabled {
+  border: 1px solid var(--gray-10);
+  box-shadow: none;
+  color: var(--gray-12);
 }
 
 .account-shares .share-link-result {

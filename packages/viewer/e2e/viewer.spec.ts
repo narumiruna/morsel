@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, type Locator, type Page, test } from "@playwright/test"
+import { appearances, checkAxe, useAppearance } from "./appearance"
 
 async function requireBoundingBox(locator: Locator, description: string) {
   const box = await locator.boundingBox()
@@ -51,6 +52,10 @@ const token = "A".repeat(43)
 const gist = "7dbaf8170c7292354678069a9acb061f"
 const content = `# Browser smoke
 
+[Plain](/example)
+
+> [Quoted](/example)
+
 | Feature | Works |
 | --- | --- |
 | GFM | yes |
@@ -89,6 +94,18 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+for (const appearance of appearances) {
+  test(`Markdown links and final view are accessible in ${appearance}`, async ({ page }) => {
+    await useAppearance(page, appearance)
+    await page.goto(`/s/${token}`)
+    await expect(page.getByText("0 remaining", { exact: true })).toBeVisible()
+    for (const name of ["Plain", "Quoted"]) {
+      await expect(page.getByRole("link", { name })).toHaveCSS("text-decoration-line", "underline")
+    }
+    await checkAxe(page)
+  })
+}
+
 for (const [format, shareToken] of [
   ["Base64URL", token],
   ["hex", "0123456789abcdef".repeat(4)],
@@ -103,6 +120,7 @@ for (const [format, shareToken] of [
       )
       await page.goto(destination)
       await expect(page.getByRole("heading", { name: "Format fixture" })).toBeVisible()
+      await expect(page.getByRole("banner")).not.toContainText("remaining")
 
       await page.goto("/")
       await page

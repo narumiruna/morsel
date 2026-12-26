@@ -15,10 +15,6 @@
   min-block-size: 2.75rem;
 }
 
-.document-header > nav a {
-  color: var(--gray-11);
-}
-
 .document-meta,
 .document-actions {
   display: flex;

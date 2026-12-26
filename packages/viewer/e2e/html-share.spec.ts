@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, type Locator, type Page, test } from "@playwright/test"
+import { appearances, checkAxe, useAppearance } from "./appearance"
 
 const token = "E".repeat(43)
 const content = `<!doctype html>
@@ -46,6 +47,23 @@ async function mockFinalView(page: Page) {
     panel: page.getByRole("dialog", { name: "HTML tools" }),
     wrapper: page.locator('iframe[title="Isolated HTML preview"]'),
   }
+}
+
+for (const appearance of appearances) {
+  test(`HTML tools and badges are accessible in ${appearance}`, async ({ page }) => {
+    await useAppearance(page, appearance)
+    const { trigger, panel, reads } = await mockFinalView(page)
+    await page.goto(`/s/${token}`)
+    await trigger.click()
+    await expect(panel).toContainText("0 remaining")
+    await expect(panel).toContainText("Interactive HTML")
+    await checkAxe(page)
+    await panel.getByRole("button", { name: "Move left" }).click()
+    await trigger.click()
+    await expect(panel.getByRole("button", { name: "Move right" })).toBeVisible()
+    await checkAxe(page)
+    expect(reads()).toBe(1)
+  })
 }
 
 async function bounds(locator: Locator) {

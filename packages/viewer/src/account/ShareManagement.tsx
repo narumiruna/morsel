@@ -346,7 +346,7 @@ export function ShareManagement({
                 disabled={busy || revoking}
                 onChange={(event) => onControlsChange({ ...controls, search: event.target.value })}
               />
-              <Button type="submit" disabled={busy || revoking}>
+              <Button type="submit" highContrast disabled={busy || revoking}>
                 Search shares
               </Button>
             </div>
@@ -515,7 +515,9 @@ export function ShareManagement({
                     <Flex gap="2" align="center">
                       {links.available(share) ? (
                         <Button
-                          highContrast
+                          className="share-copy-link"
+                          color="gray"
+                          variant="outline"
                           aria-label={`Copy link for ${share.label}`}
                           disabled={busy || revoking}
                           aria-disabled={links.loadingID === share.id}

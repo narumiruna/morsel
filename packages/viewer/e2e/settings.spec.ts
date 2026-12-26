@@ -52,6 +52,47 @@ async function selectPreference(page: Page, name: "Theme" | "Mermaid style", val
   await expect(preference).toHaveText(value)
 }
 
+test("guest navigation distinguishes keyboard focus from the current page after Back", async ({
+  page,
+}) => {
+  await page.goto("/settings")
+  const header = page.getByRole("navigation", { name: "Main navigation" })
+  const sections = page.getByRole("navigation", { name: "Settings sections" })
+  const shares = header.getByRole("link", { name: "Shares" })
+  const settings = header.getByRole("link", { name: "Settings" })
+  const appearance = sections.getByRole("link", { name: "Appearance" })
+  const keys = sections.getByRole("link", { name: "API keys" })
+
+  await shares.focus()
+  for (const link of [settings, appearance, keys]) {
+    await page.keyboard.press("Tab")
+    await expect(link).toBeFocused()
+    await expect(link).toHaveCSS("outline-style", "solid")
+  }
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL("/login?next=%2Fmanage%2Fapi-keys")
+  await expect(settings).not.toHaveAttribute("aria-current", "page")
+  await expect(settings).toHaveCSS("text-decoration-line", "none")
+  await page.goBack()
+  await expect(page).toHaveURL("/settings")
+  for (const [current, ordinary] of [
+    [settings, shares],
+    [appearance, keys],
+  ] as const) {
+    await expect(current).toHaveAttribute("aria-current", "page")
+    await expect(current).toHaveCSS("font-weight", "700")
+    await expect(current).toHaveCSS("text-decoration-line", "underline")
+    await expect(current).toHaveCSS("color", "rgb(27, 34, 45)")
+    await expect(ordinary).not.toHaveAttribute("aria-current", "page")
+    await expect(ordinary).toHaveCSS("color", "rgb(89, 101, 118)")
+    await expect(ordinary).toHaveCSS("text-decoration-line", "none")
+    await ordinary.hover()
+    await expect(ordinary).toHaveCSS("text-decoration-line", "underline")
+    await page.mouse.move(0, 0)
+    await expect(ordinary).toHaveCSS("text-decoration-line", "none")
+  }
+})
+
 test("loads and reloads guest preferences with only an account identity request", async ({
   page,
 }, testInfo) => {
@@ -181,6 +222,7 @@ for (const [label, mode, paper, accent, font] of [
     const article = page.getByRole("article")
     await expect(article.getByRole("heading")).toHaveCSS("font-family", font)
     await expect(article.getByRole("link")).toHaveCSS("color", accent)
+    await expect(page.getByText("4 remaining", { exact: true })).toBeVisible()
     const surface = await article
       .locator("blockquote")
       .evaluate((node) => getComputedStyle(node).backgroundColor)
