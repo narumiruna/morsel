@@ -1,4 +1,4 @@
-"""Run with: uv run --no-project python -m unittest discover -s skills/morsel-share-markdown/scripts -p 'test_*.py'."""
+"""Run with: uv run --no-project python -m unittest discover -s skills/morsel/scripts -p 'test_*.py'."""
 
 import json
 import os

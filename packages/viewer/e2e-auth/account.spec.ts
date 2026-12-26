@@ -34,7 +34,7 @@ async function cliRevokeDenied(id: string, origin: string, key: string) {
   const rejected = await new Promise<boolean>((finish, reject) => {
     const child = spawn(
       "uv",
-      ["run", "python", resolve("../../skills/morsel-share-markdown/scripts/revoke-share.py"), id],
+      ["run", "python", resolve("../../skills/morsel/scripts/revoke-share.py"), id],
       {
         env: { ...process.env, MORSEL_URL: origin, MORSEL_API_KEY: key },
         stdio: ["ignore", "ignore", "pipe"],
@@ -447,12 +447,7 @@ test("required real-backend account and API key lifecycle", async ({
       const created = JSON.parse(
         await command(
           "uv",
-          [
-            "run",
-            "python",
-            resolve("../../skills/morsel-share-markdown/scripts/create-share.py"),
-            markdown,
-          ],
+          ["run", "python", resolve("../../skills/morsel/scripts/create-share.py"), markdown],
           undefined,
           env,
         ),
@@ -460,12 +455,7 @@ test("required real-backend account and API key lifecycle", async ({
       expect(typeof created.id === "string").toBe(true)
       await command(
         "uv",
-        [
-          "run",
-          "python",
-          resolve("../../skills/morsel-share-markdown/scripts/revoke-share.py"),
-          created.id,
-        ],
+        ["run", "python", resolve("../../skills/morsel/scripts/revoke-share.py"), created.id],
         undefined,
         env,
       )
@@ -1016,12 +1006,7 @@ test("required real-backend account and API key lifecycle", async ({
     const cliShare = await clientA.createShare({ content: "CLI same-account key interchange" })
     await command(
       "uv",
-      [
-        "run",
-        "python",
-        resolve("../../skills/morsel-share-markdown/scripts/revoke-share.py"),
-        cliShare.id,
-      ],
+      ["run", "python", resolve("../../skills/morsel/scripts/revoke-share.py"), cliShare.id],
       undefined,
       {
         ...process.env,
