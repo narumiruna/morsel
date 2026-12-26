@@ -1,21 +1,9 @@
 import { expect, type Page, test } from "@playwright/test"
-import axe from "axe-core"
+import { appearances, checkAxe, checkControlContrast, useAppearance } from "./appearance"
 
 const token = "A".repeat(43)
 const created = "2026-10-22T09:41:00Z"
 const longTitle = "長".repeat(80)
-const themes = [
-  "minimal",
-  "drafting",
-  "gallery",
-  "reading",
-  "light",
-  "dark",
-  "sepia",
-  "sage",
-  "midnight",
-  "system",
-] as const
 
 async function revokeShare(page: Page, label: string) {
   await page.getByRole("button", { name: `More actions for ${label}`, exact: true }).click()
@@ -75,6 +63,7 @@ async function mockManagement(page: Page, backupPasskey = false) {
           authenticated,
           account_id: "10000000-0000-4000-8000-000000000001",
           display_name: "Owner",
+          role: "admin",
           setup_required: false,
           csrf_token: "fixture-csrf",
           verification_required: false,
@@ -183,7 +172,7 @@ async function mockManagement(page: Page, backupPasskey = false) {
           headers: { "X-Morsel-Account-ID": "10000000-0000-4000-8000-000000000001" },
           json: {
             ...item,
-            content: `# Preview content\n\n![not fetched](/v1/shares/${token})\n\n\`\`\`mermaid\nflowchart TD\nA@{ img: "/v1/shares/${token}", label: "test", h: 60 }\n\`\`\``,
+            content: `# Preview content\n\n[Plain](/example)\n\n> [Quoted](/example)\n\n![not fetched](/v1/shares/${token})\n\n\`\`\`mermaid\nflowchart TD\nA@{ img: "/v1/shares/${token}", label: "test", h: 60 }\n\`\`\``,
           },
         })
       }
@@ -216,117 +205,25 @@ async function mockManagement(page: Page, backupPasskey = false) {
   }
 }
 
-async function checkControlContrast(page: Page) {
-  const measurements = await page.evaluate(() => {
-    type Color = [number, number, number, number]
-    const color = (value: string): Color => {
-      const values = value.match(/[\d.]+/g)?.map(Number) ?? []
-      const scale = value.startsWith("color(srgb") ? 255 : 1
-      return [
-        (values[0] ?? 0) * scale,
-        (values[1] ?? 0) * scale,
-        (values[2] ?? 0) * scale,
-        values[3] ?? 1,
-      ]
-    }
-    const blend = (front: Color, back: Color): Color => [
-      front[0] * front[3] + back[0] * (1 - front[3]),
-      front[1] * front[3] + back[1] * (1 - front[3]),
-      front[2] * front[3] + back[2] * (1 - front[3]),
-      1,
-    ]
-    const background = (element: Element | null): Color => {
-      const layers: Color[] = []
-      for (let node = element; node; node = node.parentElement)
-        layers.unshift(color(getComputedStyle(node).backgroundColor))
-      return layers.reduce((back, front) => blend(front, back), [255, 255, 255, 1] as Color)
-    }
-    const luminance = (rgb: Color) => {
-      const channels = rgb.slice(0, 3).map((value) => {
-        const channel = value / 255
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-      })
-      return (channels[0] ?? 0) * 0.2126 + (channels[1] ?? 0) * 0.7152 + (channels[2] ?? 0) * 0.0722
-    }
-    const contrast = (left: Color, right: Color) => {
-      const a = luminance(left),
-        b = luminance(right)
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-    }
-    const controls = [
-      ...document.querySelectorAll<HTMLElement>("input:not(:disabled), select:not(:disabled)"),
-    ]
-      .filter((element) => element.getBoundingClientRect().width > 0)
-      .map((element) => {
-        const style = getComputedStyle(element)
-        const inside = background(element),
-          outside = background(element.parentElement)
-        return {
-          id: element.id,
-          contrast: Math.min(
-            contrast(blend(color(style.borderTopColor), inside), inside),
-            contrast(blend(color(style.borderTopColor), outside), outside),
-          ),
-        }
-      })
-    const active = document.activeElement
-    const style = active ? getComputedStyle(active) : null
-    const outside = background(active?.parentElement ?? null)
-    return {
-      controls,
-      outline: style
-        ? {
-            width: Number.parseFloat(style.outlineWidth),
-            contrast: contrast(blend(color(style.outlineColor), outside), outside),
-          }
-        : null,
-    }
-  })
-  for (const control of measurements.controls)
-    expect(control.contrast, `Control boundary ${control.id}`).toBeGreaterThanOrEqual(3)
-  expect(measurements.outline?.width).toBeGreaterThanOrEqual(2)
-  expect(measurements.outline?.contrast).toBeGreaterThanOrEqual(3)
-}
-
-async function checkAxe(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  )
-  // Inspect the final colors, not a partially transparent dialog/menu transition.
-  await page.evaluate(async () => {
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished.catch(() => {})),
-    )
-  })
-  await page.evaluate(axe.source)
-  const violations = await page.evaluate(async () => {
-    const browserAxe = (window as unknown as { axe: typeof axe }).axe
-    const result = await browserAxe.run(document, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
-    })
-    return result.violations.map((violation) => ({
-      id: violation.id,
-      nodes: violation.nodes.map((node) => node.target),
-    }))
-  })
-  expect(violations).toEqual([])
-}
-
 for (const width of [1280, 375]) {
-  for (const theme of themes) {
+  for (const theme of appearances) {
     test(`compact management is accessible at ${width}px in ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 800 })
-      await page.addInitScript((mode) => localStorage.setItem("morsel-theme", mode), theme)
+      await useAppearance(page, theme)
       const api = await mockManagement(page)
       await page.goto("/manage/shares")
-      await expect(
-        page.getByRole("link", { name: "Preview share Project note 30", exact: true }),
-      ).toBeVisible()
+      const preview = page.getByRole("link", { name: "Preview share Project note 30" })
+      await expect(preview).toBeVisible()
+      await expect(preview).toHaveCSS("text-decoration-line", "underline")
+      const copy = page.getByRole("button", { name: "Copy link for Project note 30" })
+      await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+      await expect(copy).toHaveCSS("border-top-style", "solid")
+      await expect(page.getByRole("button", { name: "Search shares" })).not.toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      )
       expect(api.requests).not.toContain("/v1/api-keys")
       expect(api.requests).not.toContain("/v1/passkeys")
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -363,7 +260,10 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`task-ui-${width}-${theme}`, { path, contentType: "image/png" })
       await page.getByText("About share management", { exact: true }).click()
       await checkAxe(page)
-      await page.getByRole("link", { name: "Preview share Project note 30", exact: true }).click()
+      await preview.press("Tab")
+      await expect(copy).toBeFocused()
+      await checkControlContrast(page)
+      await preview.click()
       await expect(
         page.getByRole("heading", { name: "Preview content", exact: true }),
       ).toBeVisible()
@@ -400,11 +300,19 @@ for (const width of [1280, 375]) {
       await page.getByRole("banner").getByRole("link", { name: "Shares", exact: true }).click()
       await page.getByRole("banner").getByRole("link", { name: "Settings", exact: true }).click()
       await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible()
+      await page.mouse.move(0, 0)
+      const sections = page.getByRole("navigation", { name: "Settings sections" })
+      await expect(sections.getByRole("link", { name: "Invitations" })).toBeVisible()
+      await expect(sections.getByRole("link", { name: "Appearance" })).toHaveCSS(
+        "text-decoration-line",
+        "underline",
+      )
+      await expect(sections.getByRole("link", { name: "API keys" })).toHaveCSS(
+        "text-decoration-line",
+        "none",
+      )
       await checkAxe(page)
-      await page
-        .getByRole("navigation", { name: "Settings sections" })
-        .getByRole("link", { name: "API keys", exact: true })
-        .click()
+      await sections.getByRole("link", { name: "API keys", exact: true }).click()
       await page.getByLabel("API key name", { exact: true }).fill("Contrast fixture")
       await page.keyboard.press("Tab")
       await checkControlContrast(page)
@@ -420,6 +328,28 @@ for (const width of [1280, 375]) {
     })
   }
 }
+
+test.describe("Shares on touch screens", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test("tapping a disclosure or preview leaves no stale highlight", async ({ page }) => {
+    const api = await mockManagement(page)
+    await page.goto("/manage/shares")
+    const help = page.getByText("About share management", { exact: true })
+    const preview = page.getByRole("link", { name: "Preview share Project note 30" })
+    const neutral = await preview.evaluate((node) => getComputedStyle(node).color)
+    await expect(preview).toHaveCSS("text-decoration-line", "underline")
+    await help.tap()
+    await expect(help).toHaveCSS("color", neutral)
+    await help.tap()
+    await preview.tap()
+    await page.getByRole("button", { name: "Close share details" }).tap()
+    await expect(preview).toBeFocused()
+    await expect(preview).toHaveCSS("color", neutral)
+    await expect(page.getByRole("button", { name: "Copy link for Project note 30" })).toBeVisible()
+    expect(api.reads()).toBe(0)
+  })
+})
 
 test("search, ordering, pagination, copy feedback, preview and confirmation remain task-specific", async ({
   page,

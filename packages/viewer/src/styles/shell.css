@@ -9,18 +9,18 @@
   border-bottom: 1px solid var(--gray-a5);
 }
 
-.app-header a {
-  color: var(--accent-12);
+.app-header a,
+.settings-navigation a {
+  color: var(--gray-11);
   text-decoration: none;
 }
 
-.settings-navigation a {
-  color: var(--accent-12);
-}
-
-.app-header a:hover,
-.settings-navigation a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .app-header a:hover,
+  .settings-navigation a:hover {
+    color: var(--accent-12);
+    text-decoration: underline;
+  }
 }
 
 .app-header .app-brand {
@@ -79,7 +79,9 @@
 
 .app-header [aria-current="page"],
 .settings-navigation [aria-current="page"] {
+  color: var(--gray-12);
   font-weight: 700;
+  text-decoration-line: underline;
   text-decoration-thickness: 0.15em;
   text-underline-offset: 0.3em;
 }

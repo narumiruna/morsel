@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import axe from "axe-core"
+import { appearances, checkAxe, checkControlContrast, useAppearance } from "./appearance"
 
 async function mockAccount(page: Page, state = { authenticated: false, setup_required: false }) {
   let fail = false
@@ -47,6 +47,49 @@ async function mockAccount(page: Page, state = { authenticated: false, setup_req
       fail = value
     },
   }
+}
+
+for (const appearance of appearances) {
+  test(`authentication links preserve theme and next in ${appearance}`, async ({ page }) => {
+    await mockAccount(page)
+    await useAppearance(page, appearance)
+    const next = "?next=%2Fmanage%2Fapi-keys"
+    await page.goto(`/login${next}`)
+    const signIn = page.getByRole("button", { name: "Sign in with passkey" })
+    const recover = page.getByRole("link", { name: "Recover account" })
+    const passkeyName = page.getByLabel(/passkey name/i)
+    const accent = await recover.evaluate((node) => {
+      // Normalize the theme token to the browser's serialized color without changing the page.
+      const style = document.createElement("span").style
+      style.color = getComputedStyle(node).getPropertyValue("--accent-12")
+      return style.color
+    })
+    await checkAxe(page)
+    for (const [previous, name, path] of [
+      [signIn, "Recover account", "/recover"],
+      [passkeyName, "Back to sign in", "/login"],
+      [recover, "Use an invitation", "/invite"],
+      [passkeyName, "Back to sign in", "/login"],
+    ] as const) {
+      const link = page.getByRole("link", { name, exact: true })
+      await expect(link).toHaveCSS("color", accent)
+      await expect(link).toHaveCSS("text-decoration-line", "underline")
+      await previous.press("Tab")
+      await expect(link).toBeFocused()
+      await expect(link).toHaveCSS("outline-style", "solid")
+      await expect(link).toHaveCSS("text-decoration-line", "underline")
+      await page.keyboard.press("Enter")
+      await expect(page).toHaveURL(`${path}${next}`)
+      if (path !== "/login") {
+        await expect(passkeyName).toBeVisible()
+        await checkAxe(page)
+      }
+    }
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(signIn).toBeFocused()
+    await checkControlContrast(page)
+  })
 }
 
 for (const destination of [
@@ -155,18 +198,6 @@ for (const mode of ["login", "recover", "setup", "invite"]) {
         ),
       ).toBeFocused()
     }
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true)
-    await page.evaluate(axe.source)
-    const violations = await page.evaluate(async () => {
-      const browserAxe = (window as unknown as { axe: typeof axe }).axe
-      return (
-        await browserAxe.run(document, {
-          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
-        })
-      ).violations
-    })
-    expect(violations).toEqual([])
+    await checkAxe(page)
   })
 }
