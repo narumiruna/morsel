@@ -22,13 +22,16 @@ The main header links to **Morsel**, **Shares**, and **Settings**. Open **Settin
 
 Reader preferences are public and need no account. Settings checks the current account to show the account menu and admin-only Invitations. Preferences remain available while this check is pending or fails. Account settings require sign-in.
 
-- **Theme** defaults to **Modern minimal** when no valid preference is available. **Architectural drafting** uses blue accents and monospace headings. **Modern gallery** uses warm paper and serif headings. **Soft reading** uses green tones and wider line spacing. These themes apply to the site, reader controls, diagram frames and Mermaid flowcharts.
-- **System**, **Light**, **Sepia**, **Sage**, **Dark** and **Midnight** remain available. Only **System** follows changes to the device's light or dark appearance.
-- Mermaid diagrams use **Hand-drawn** in **Soft reading** and **Classic** in all other themes unless the author specifies a style. Morsel ignores the former Mermaid style preference.
+In **Appearance**, choose a **Mode**, then a **Theme**. New readers start with **System** and **Minimal**.
 
-In **Appearance**, click or tap a theme, or focus the theme list and use the arrow keys. Each selection immediately updates the site and a sample Markdown note with a Mermaid flowchart. The sample appears beside the list, or below it on narrow screens. It does not open a share or use a view.
+- **System** follows your device’s light or dark appearance without changing the theme. The Mode heading shows the current appearance. Choose **Light** or **Dark** to keep the same appearance when the device changes.
+- **Minimal** uses neutral colors and rounded corners. **Drafting** uses blue accents, square corners and monospace headings. **Gallery** uses warm colors and serif type. **Reading** uses green tones and wider line spacing. Each theme has light and dark colors.
 
-Morsel saves your selection in local storage for the same browser profile and origin. Changing the theme does not change your Markdown or sync across devices. If storage is unavailable, changes apply only while the viewer remains open.
+Click or tap an option, or use Tab to move between the two groups and the arrow keys to change a selection. Changes apply immediately to the site, reader controls and a sample Markdown note with a Mermaid flowchart. The sample appears beside the controls, or below them on narrow screens. It does not open a share or use a view.
+
+Morsel saves both choices in local storage for the same browser profile and origin. They do not change your Markdown or sync across devices. If storage is unavailable, changes apply only while the viewer remains open.
+
+Previous settings still work. An existing choice of one of the four themes keeps its original light appearance. System, Light and Dark use Minimal with the corresponding mode. Sepia becomes Gallery Light, Sage becomes Reading Light, and Midnight becomes Drafting Dark. Morsel does not rewrite the saved value until you change a setting.
 
 The theme selector appears only on Settings, not in the header or diagram toolbars. Diagram action buttons retain their square layout. Use browser Back to return to a document; its successful read remains cached for the page lifetime. Reloading a share starts a new read and can consume another view.
 
@@ -78,11 +81,11 @@ Morsel uses the classic toolbar for Mermaid diagrams and Vega-Lite charts. It ke
 
 Mermaid diagrams open fitted to the available space without upscaling. Use **Reset zoom** to restore a readable size, which may crop a large diagram, or **Fit to screen** to display the entire diagram. Pan by dragging or using the arrow keys. Zoom with the toolbar, `+`/`-`, or `Ctrl`/`Command` plus the mouse wheel. Press `0` to fit the diagram.
 
-The [site theme](#settings) sets the default Mermaid style. To override it for a diagram, set `handDrawn: true` or `handDrawn: false` in the diagram’s `config` front matter. Morsel also honors legacy `look: handDrawn` and `look: classic` settings. The hand-drawn effect applies only to shapes that Mermaid supports.
+All [themes](#settings) use **Classic** by default. Morsel ignores the former Mermaid style preference. To override the default for a diagram, set `handDrawn: true` or `handDrawn: false` in the diagram’s `config` front matter. Morsel also honors legacy `look: handDrawn` and `look: classic` settings. The hand-drawn effect applies only to shapes that Mermaid supports.
 
 Fullscreen uses the browser API when available and an in-page fallback otherwise. Inline one-finger gestures continue scrolling the document. In fullscreen, one finger pans and two fingers pan and zoom. Escape closes fallback fullscreen and returns focus to the control that opened it.
 
-The toolbar can show or copy source, download sanitized SVG, and create a local PNG. There is no Copy SVG action. PNG output is limited to 8,192 pixels per dimension and 16 million pixels. Export never calls an external rendering service. Flowchart themes respect explicit node and link colors. Use the `ndv-emphasis` class to highlight a node with the theme's emphasis color. Other diagram types use their renderer’s colors and fonts. If an update fails, the viewer keeps the last successful SVG, frame theme and PNG background until a new render succeeds.
+The toolbar can show or copy source, download sanitized SVG, and create a local PNG. There is no Copy SVG action. PNG output is limited to 8,192 pixels per dimension and 16 million pixels. Export never calls an external rendering service. Standalone Mermaid SVGs and PNGs use the background of the displayed diagram. Flowchart themes respect explicit node and link colors. Use the `ndv-emphasis` class to highlight a node with the theme's emphasis color. Sequence diagrams share the theme’s font and colors for participants, messages and notes. Other diagram types use their renderer’s colors and fonts. If an update fails, the viewer keeps the last successful SVG, frame and export background until a new render succeeds.
 
 Diagrams near the viewport render on demand. Failed renders preserve their source and expose **Retry diagram**. Morsel allows up to 20 diagrams per document and 50 KiB of UTF-8 source per diagram. Morsel renders diagrams one at a time with Mermaid's `securityLevel: "strict"`. Mermaid 13 renders labels as SVG text. Morsel uses `@mermaid-js/plugin-hand-drawn` for the Hand-drawn style and sanitizes the SVG with DOMPurify.
 

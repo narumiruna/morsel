@@ -1,8 +1,8 @@
 import { handDrawnLoader } from "@mermaid-js/plugin-hand-drawn/loader"
-import { type DiagramTheme, getMermaidFlowchartTheme } from "@narumitw/diagram-viewer"
+import { getMermaidFlowchartTheme } from "@narumitw/diagram-viewer"
 import DOMPurify from "dompurify"
 import mermaid, { type InitializeConfig } from "mermaid"
-import type { Appearance } from "../theme"
+import { type Appearance, palettes, type ReaderTheme } from "../themePalette"
 
 export const maxMermaidBytes = 50 * 1024
 
@@ -72,14 +72,24 @@ const emphasisLabels = `
   }
 `
 
-export function defaultsToHandDrawn(theme?: DiagramTheme) {
-  return theme === "reading"
+// The helper supplies geometry and light-only emphasis colors. Override just its
+// theme-filled shapes, leaving Mermaid's authored fills, strokes and labels intact.
+function darkFlowchartCSS(theme: ReaderTheme) {
+  const colors = palettes[theme].dark
+  const solid = theme === "minimal" || theme === "gallery"
+  return `
+    .node.ndv-emphasis > [fill^="var("] { fill: ${solid ? colors.solid : colors.surface}; }
+    .node.ndv-emphasis > [stroke^="var("] { stroke: ${colors.solid}; }
+    .node.ndv-emphasis > text:not([fill]) { fill: ${solid ? colors.paper : colors.ink}; }
+    .node.ndv-emphasis > rect { outline-color: ${colors.solid}; }
+    .edgeLabel text { stroke: ${colors.paper}; }
+  `
 }
 
 export function renderMermaid(
   source: string,
   appearance: Appearance,
-  diagramTheme?: DiagramTheme,
+  diagramTheme: ReaderTheme = "minimal",
 ): Promise<string> {
   return enqueue(async () => {
     if (!handDrawnRegistered) {
@@ -95,26 +105,76 @@ export function renderMermaid(
         maxTextSize: maxMermaidBytes,
         theme: appearance === "dark" ? "dark" : "default",
         imageLabels: false,
-        handDrawn: defaultsToHandDrawn(diagramTheme),
+        handDrawn: false,
       }
       mermaid.initialize(config)
       const plainStyle = (await usesPlainSourceStyle(source))
         ? { handDrawn: false, secure: ["handDrawn"] }
         : undefined
-      if (diagramTheme && /^flowchart(?:-v2|-elk)?$/.test(mermaid.detectType(source))) {
+      const type = mermaid.detectType(source)
+      const colors = palettes[diagramTheme][appearance]
+      const darkMode = appearance === "dark"
+      // SVG downloads use this markup directly. :root paints only standalone SVGs,
+      // so the inline diagram keeps the viewer's canvas (including Drafting's grid).
+      function finish(svg: string, rules = "") {
+        const style = `<style>#${id}:root { background-color: ${colors.paper}; } ${rules}</style>`
+        return sanitizeMermaidSVG(svg.replace(/<\/svg>$/, () => `${style}</svg>`))
+      }
+
+      if (/^flowchart(?:-v2|-elk)?$/.test(type)) {
         // Mermaid 13 ignores themeCSS. Embed only the helper's trusted rules, not its look.
         const { theme, themeVariables, layout, flowchart, themeCSS } =
           getMermaidFlowchartTheme(diagramTheme).config
+        const variables = {
+          ...themeVariables,
+          primaryBorderColor: colors.line,
+          clusterBkg: colors.surface,
+          clusterBorder: colors.line,
+          ...(darkMode && {
+            darkMode,
+            background: colors.paper,
+            primaryColor: colors.paper,
+            nodeTextColor: colors.ink,
+            primaryTextColor: colors.ink,
+            lineColor: colors.line,
+            edgeLabelBackground: colors.paper,
+          }),
+        }
         const { svg } = await mermaid.render(id, source, {
-          config: { theme, themeVariables, layout, flowchart, ...plainStyle },
+          config: { theme, themeVariables: variables, layout, flowchart, ...plainStyle },
         })
-        const style = `<style>#${id} { ${themeCSS} ${emphasisLabels} }</style>`
-        return sanitizeMermaidSVG(svg.replace(/<\/svg>$/, () => `${style}</svg>`))
+        const overrides = darkMode ? darkFlowchartCSS(diagramTheme) : ""
+        return finish(svg, `#${id} { ${themeCSS} ${overrides} ${emphasisLabels} }`)
+      }
+      if (type === "sequence") {
+        const { fontFamily } = getMermaidFlowchartTheme(diagramTheme).config.themeVariables
+        const { svg } = await mermaid.render(id, source, {
+          config: {
+            theme: "base",
+            themeVariables: {
+              darkMode,
+              fontFamily,
+              background: colors.paper,
+              primaryColor: colors.surface,
+              primaryTextColor: colors.ink,
+              actorBkg: colors.surface,
+              actorBorder: colors.line,
+              actorTextColor: colors.ink,
+              signalColor: colors.line,
+              signalTextColor: colors.ink,
+              noteBkgColor: colors.paper,
+              noteBorderColor: colors.line,
+              noteTextColor: colors.ink,
+            },
+            ...plainStyle,
+          },
+        })
+        return finish(svg)
       }
       const { svg } = plainStyle
         ? await mermaid.render(id, source, { config: plainStyle })
         : await mermaid.render(id, source)
-      return sanitizeMermaidSVG(svg)
+      return finish(svg)
     } finally {
       document.getElementById(id)?.remove()
     }

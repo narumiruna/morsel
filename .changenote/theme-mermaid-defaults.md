@@ -2,4 +2,4 @@
 morsel: minor
 ---
 
-Replace the Mermaid style setting with theme defaults. Soft reading uses Hand-drawn and other themes use Classic, unless the diagram author specifies a style.
+Use Classic for Mermaid diagrams in every theme unless the author specifies a style. Match flowcharts, sequence diagrams and diagram exports to the reader’s colors.

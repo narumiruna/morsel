@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { renderMermaid } from "./mermaidRenderer"
 
 describe("Mermaid 13 themes", () => {
-  it("scopes the helper CSS to each flowchart and leaves unrelated diagrams alone", async () => {
+  it("scopes the helper CSS to Classic flowcharts and shares theme colors with sequences", async () => {
     const source = "graph TD; A-->B; class B ndv-emphasis"
     const gallery = await renderMermaid(source, "light", "gallery")
     const reading = await renderMermaid(source, "light", "reading")
@@ -15,14 +15,31 @@ describe("Mermaid 13 themes", () => {
       expect(diagram.querySelector("style")?.textContent).toContain(`#${diagram.id} {`)
     }
     expect(diagrams[0]?.querySelector(".node > rect")).not.toBeNull()
-    expect(diagrams[1]?.querySelector(".node path")).not.toBeNull()
+    expect(diagrams[1]?.querySelector(".node > rect")).not.toBeNull()
     expect(gallery).toContain("#994527")
     expect(reading).toContain("#d9ede0")
 
     const sequence = await renderMermaid("sequenceDiagram\nAlice->>Bob: Hi", "light", "gallery")
     expect(sequence).toContain("mermaid-sequence")
-    expect(sequence).not.toMatch(/ndv-emphasis|Georgia/)
-    expect(await renderMermaid(source, "light")).not.toContain("<style>")
+    expect(sequence).not.toContain("ndv-emphasis")
+    expect(sequence).toContain("Georgia")
+    expect(sequence).toContain("#855134")
+    expect(await renderMermaid(source, "light")).toContain("#283442")
+  })
+
+  it("keeps sequence colors supplied by the author in dark mode", async () => {
+    const source = `---
+config:
+  themeVariables:
+    actorBkg: "#123456"
+    signalColor: "#abcdef"
+---
+sequenceDiagram
+Alice->>Bob: Hi`
+    const svg = await renderMermaid(source, "dark", "reading")
+    expect(svg).toContain("#123456")
+    expect(svg).toContain("#abcdef")
+    expect(svg).toContain("#deeee6")
   })
 
   it.each([

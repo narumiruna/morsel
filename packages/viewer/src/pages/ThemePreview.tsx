@@ -1,8 +1,8 @@
 import { FileTextIcon, Share2Icon } from "@radix-ui/react-icons"
 import { useEffect, useId, useRef } from "react"
 import { MarkdownDocument } from "../markdown/MarkdownDocument"
-import { defaultsToHandDrawn, renderMermaid } from "../markdown/mermaidRenderer"
-import { diagramThemeFor, useAppearance, useDiagramTheme, useThemeLabel } from "../theme"
+import { renderMermaid } from "../markdown/mermaidRenderer"
+import { useAppearance, useDiagramTheme, useThemeLabel } from "../theme"
 
 const workflow = `---
 config:
@@ -19,7 +19,7 @@ export function ThemePreview() {
   const workflowId = useId()
   const diagram = useRef<HTMLDivElement>(null)
   const appearance = useAppearance()
-  const theme = diagramThemeFor(useDiagramTheme())
+  const theme = useDiagramTheme()
   const label = useThemeLabel()
 
   useEffect(() => {
@@ -56,10 +56,10 @@ Write your **release notes** in \`update.md\`. Follow the [publishing workflow](
       <figure id={workflowId} className="preview-workflow">
         <figcaption className="preview-caption">
           <Share2Icon aria-hidden="true" /> Mermaid
-          <span>{defaultsToHandDrawn(theme) ? "Hand-drawn" : "Classic"}</span>
+          <span>Classic</span>
         </figcaption>
         <div
-          key={theme ?? appearance}
+          key={`${theme}-${appearance}`}
           className="preview-diagram"
           role="img"
           aria-label="Draft, then review, then publish"

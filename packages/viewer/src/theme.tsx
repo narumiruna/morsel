@@ -1,160 +1,228 @@
-import type { DiagramTheme } from "@narumitw/diagram-viewer"
 import { CheckIcon } from "@radix-ui/react-icons"
 import { Theme, type ThemeProps } from "@radix-ui/themes"
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react"
+import { type Appearance, palettes, type ReaderTheme } from "./themePalette"
 
-export type Appearance = "light" | "dark"
+const modes = { system: "System", light: "Light", dark: "Dark" } as const
+const themes = {
+  minimal: {
+    label: "Minimal",
+    detail: "Sans · Clean",
+    accentColor: "blue",
+    grayColor: "slate",
+    radius: "medium",
+  },
+  drafting: {
+    label: "Drafting",
+    detail: "Mono · Angular",
+    accentColor: "blue",
+    grayColor: "slate",
+    radius: "none",
+  },
+  gallery: {
+    label: "Gallery",
+    detail: "Serif · Warm",
+    accentColor: "bronze",
+    grayColor: "sand",
+    radius: "small",
+  },
+  reading: {
+    label: "Reading",
+    detail: "Sans · Airy",
+    accentColor: "jade",
+    grayColor: "sage",
+    radius: "large",
+  },
+} as const satisfies Record<
+  ReaderTheme,
+  Pick<ThemeProps, "accentColor" | "grayColor" | "radius"> & { label: string; detail: string }
+>
 
-const diagramThemes = [
-  { value: "minimal", label: "Modern minimal" },
-  { value: "drafting", label: "Architectural drafting" },
-  { value: "gallery", label: "Modern gallery" },
-  { value: "reading", label: "Soft reading" },
-] as const satisfies readonly { value: DiagramTheme; label: string }[]
-
-const themeOptions = [
-  ...diagramThemes,
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "sepia", label: "Sepia" },
-  { value: "sage", label: "Sage" },
-  { value: "dark", label: "Dark" },
-  { value: "midnight", label: "Midnight" },
-] as const
-
-export type ThemeMode = (typeof themeOptions)[number]["value"]
-export type FixedThemeMode = Exclude<ThemeMode, "system">
-type ThemePreset = {
-  appearance: Appearance
-  accentColor: NonNullable<ThemeProps["accentColor"]>
-  grayColor: NonNullable<ThemeProps["grayColor"]>
-  radius?: ThemeProps["radius"]
-}
-
-const themePresets: Record<FixedThemeMode, ThemePreset> = {
-  minimal: { appearance: "light", accentColor: "blue", grayColor: "slate" },
-  drafting: { appearance: "light", accentColor: "blue", grayColor: "slate", radius: "none" },
-  gallery: { appearance: "light", accentColor: "bronze", grayColor: "sand", radius: "small" },
-  reading: { appearance: "light", accentColor: "jade", grayColor: "sage", radius: "large" },
-  light: { appearance: "light", accentColor: "orange", grayColor: "sand" },
-  sepia: { appearance: "light", accentColor: "amber", grayColor: "sand" },
-  sage: { appearance: "light", accentColor: "jade", grayColor: "sage" },
-  dark: { appearance: "dark", accentColor: "orange", grayColor: "sand" },
-  midnight: { appearance: "dark", accentColor: "cyan", grayColor: "slate" },
-}
-
-const defaultMode: ThemeMode = "minimal"
+const themeIds = Object.keys(themes) as ReaderTheme[]
+const modeIds = Object.keys(modes) as Mode[]
+type Mode = keyof typeof modes
+type Preference = { theme: ReaderTheme; mode: Mode }
+const defaultPreference: Preference = { theme: "minimal", mode: "system" }
 const storageKey = "morsel-theme"
-const AppearanceContext = createContext<Appearance>("light")
-const ThemeControlContext = createContext<{
-  mode: ThemeMode
-  updateMode: (next: ThemeMode) => void
-}>({ mode: defaultMode, updateMode: () => {} })
 
-export function useAppearance(): Appearance {
-  return useContext(AppearanceContext)
-}
-
-export function useDiagramTheme(): FixedThemeMode {
-  const { mode } = useContext(ThemeControlContext)
-  const appearance = useAppearance()
-  return mode === "system" ? appearance : mode
-}
-
-export function diagramThemeFor(mode: ThemeMode) {
-  return diagramThemes.find((theme) => theme.value === mode)?.value
-}
-
-function isThemeMode(value: string | null): value is ThemeMode {
-  return themeOptions.some((option) => option.value === value)
-}
-
-function initialMode(): ThemeMode {
+function readPreference(): Preference {
   try {
     const stored = localStorage.getItem(storageKey)
-    return isThemeMode(stored) ? stored : defaultMode
+    if (!stored) return defaultPreference
+    // Readers who explicitly chose a light-only theme keep it, even on a dark device.
+    const theme = themeIds.find((id) => id === stored)
+    if (theme) return { theme, mode: "light" }
+    const mode = modeIds.find((id) => id === stored)
+    if (mode) return { theme: "minimal", mode }
+    if (stored === "sepia") return { theme: "gallery", mode: "light" }
+    if (stored === "sage") return { theme: "reading", mode: "light" }
+    if (stored === "midnight") return { theme: "drafting", mode: "dark" }
+
+    const saved = JSON.parse(stored)
+    if (themeIds.includes(saved?.theme) && modeIds.includes(saved.mode)) {
+      return { theme: saved.theme, mode: saved.mode }
+    }
   } catch {
-    return defaultMode
+    // Storage may be unavailable or contain invalid JSON.
   }
+  return defaultPreference
+}
+
+const ThemeContext = createContext<
+  Preference & {
+    appearance: Appearance
+    update: (next: Preference) => void
+  }
+>({ ...defaultPreference, appearance: "light", update: () => {} })
+
+export function useAppearance() {
+  return useContext(ThemeContext).appearance
+}
+
+export function useDiagramTheme() {
+  return useContext(ThemeContext).theme
 }
 
 export function useThemeLabel() {
-  const { mode } = useContext(ThemeControlContext)
-  const appearance = useAppearance()
-  if (mode === "system") return appearance === "dark" ? "System (Dark)" : "System (Light)"
-  return themeOptions.find((option) => option.value === mode)?.label
+  const { theme, appearance } = useContext(ThemeContext)
+  return `${themes[theme].label} · ${modes[appearance]}`
 }
 
 export function ThemeControl({ descriptionId }: { descriptionId?: string }) {
-  const { mode, updateMode } = useContext(ThemeControlContext)
+  const { theme, mode, appearance, update } = useContext(ThemeContext)
   const group = useId()
-  const selected = themeOptions.findIndex((option) => option.value === mode)
+  const statusId = useId()
   return (
-    <fieldset className="theme-control" aria-describedby={descriptionId}>
-      <legend>
-        Theme
-        <span aria-hidden="true">
-          {selected + 1} / {themeOptions.length}
-        </span>
-      </legend>
-      <div className="theme-options">
-        {themeOptions.map(({ value, label }) => (
-          <label key={value} className="theme-option">
-            <input
-              type="radio"
-              name={group}
-              value={value}
-              checked={value === mode}
-              onChange={() => updateMode(value)}
-            />
-            <span aria-hidden="true" className="theme-swatch" data-swatch={value} />
-            <span>{label}</span>
-            <CheckIcon className="theme-check" aria-hidden="true" />
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <div className="appearance-controls">
+      <fieldset className="theme-control" aria-describedby={descriptionId}>
+        <legend>
+          Mode
+          <span aria-hidden="true" id={statusId}>
+            {mode === "system" ? "Now" : "Fixed"}: {modes[appearance]}
+          </span>
+        </legend>
+        <div className="mode-options">
+          {modeIds.map((id) => (
+            <label className="mode-option" key={id}>
+              <input
+                type="radio"
+                name={`${group}-mode`}
+                value={id}
+                checked={mode === id}
+                aria-describedby={id === mode ? statusId : undefined}
+                onChange={() => update({ theme, mode: id })}
+              />
+              {modes[id]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="theme-control" aria-describedby={descriptionId}>
+        <legend>
+          Theme
+          <span aria-hidden="true">
+            {themeIds.indexOf(theme) + 1} / {themeIds.length}
+          </span>
+        </legend>
+        <div className="theme-options">
+          {themeIds.map((id) => {
+            const { label, detail } = themes[id]
+            const colors = palettes[id][appearance]
+            return (
+              <label key={id} className="theme-option">
+                <input
+                  type="radio"
+                  name={`${group}-theme`}
+                  value={id}
+                  checked={theme === id}
+                  aria-label={label}
+                  aria-describedby={`${group}-${id}`}
+                  onChange={() => update({ theme: id, mode })}
+                />
+                <span
+                  aria-hidden="true"
+                  className="theme-swatch"
+                  data-swatch={id}
+                  style={{
+                    background: colors.paper,
+                    color: colors.ink,
+                    borderColor: colors.line,
+                    borderInlineStartColor: colors.link,
+                  }}
+                >
+                  Aa
+                </span>
+                <span>
+                  {label}
+                  <small id={`${group}-${id}`}>{detail}</small>
+                </span>
+                <CheckIcon className="theme-check" aria-hidden="true" />
+              </label>
+            )
+          })}
+        </div>
+      </fieldset>
+    </div>
   )
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>(initialMode)
+  const [preference, setPreference] = useState(readPreference)
   const [media] = useState(() => window.matchMedia("(prefers-color-scheme: dark)"))
   const [systemDark, setSystemDark] = useState(media.matches)
 
   useEffect(() => {
     const update = (event: MediaQueryListEvent) => setSystemDark(event.matches)
+    const sync = (event: StorageEvent) => {
+      if (event.key === storageKey || event.key === null) setPreference(readPreference())
+    }
     media.addEventListener("change", update)
-    return () => media.removeEventListener("change", update)
+    window.addEventListener("storage", sync)
+    return () => {
+      media.removeEventListener("change", update)
+      window.removeEventListener("storage", sync)
+    }
   }, [media])
 
-  const palette = themePresets[mode === "system" ? (systemDark ? "dark" : "light") : mode]
-  const { appearance } = palette
-  const updateMode = (next: ThemeMode) => {
+  function update(next: Preference) {
     try {
-      localStorage.setItem(storageKey, next)
+      localStorage.setItem(storageKey, JSON.stringify(next))
     } catch {
       // Theme persistence is optional when storage is unavailable.
     }
-    setMode(next)
+    setPreference(next)
   }
 
+  const { theme, mode } = preference
+  const appearance = mode === "system" ? (systemDark ? "dark" : "light") : mode
+  const { accentColor, grayColor, radius } = themes[theme]
+  const colors = palettes[theme][appearance]
   return (
-    <AppearanceContext.Provider value={appearance}>
+    <ThemeContext.Provider value={{ ...preference, appearance, update }}>
+      <meta name="theme-color" content={colors.paper} />
+      {/* Radix portals and tooltips can be outside the main theme root. */}
+      <style>{`body:has(.morsel-theme) :is(.radix-themes, .tooltip) {
+        --color-background: ${colors.paper};
+        --gray-12: ${colors.ink};
+        --gray-11: ${colors.muted};
+        --gray-a5: ${colors.border};
+        --theme-code-background: ${colors.surface};
+        --accent-11: ${colors.link};
+        --accent-9: ${colors.solid};
+        --accent-contrast: ${colors.paper};
+      }`}</style>
       <Theme
         appearance={appearance}
-        accentColor={palette.accentColor}
-        grayColor={palette.grayColor}
-        radius={palette.radius ?? "medium"}
+        accentColor={accentColor}
+        grayColor={grayColor}
+        radius={radius}
         className="morsel-theme"
         data-theme-mode={mode}
-        data-diagram-theme={diagramThemeFor(mode)}
+        data-diagram-theme={theme}
         data-appearance={appearance}
       >
-        <ThemeControlContext.Provider value={{ mode, updateMode }}>
-          {children}
-        </ThemeControlContext.Provider>
+        {children}
       </Theme>
-    </AppearanceContext.Provider>
+    </ThemeContext.Provider>
   )
 }

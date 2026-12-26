@@ -1,7 +1,8 @@
 import { ExclamationTriangleIcon, ReloadIcon } from "@radix-ui/react-icons"
 import { Button, Callout } from "@radix-ui/themes"
 import { useEffect, useRef, useState } from "react"
-import { type Appearance, type FixedThemeMode, useAppearance, useDiagramTheme } from "../theme"
+import { useAppearance, useDiagramTheme } from "../theme"
+import type { Appearance, ReaderTheme } from "../themePalette"
 import { DiagramViewer } from "./DiagramViewer"
 import { useDiagramVisibility } from "./useDiagramVisibility"
 import { maxVegaLiteBytes, renderVegaLite } from "./vegaLiteRenderer"
@@ -78,7 +79,7 @@ function MountedChart({ source }: { source: string }) {
   const dispose = useRef<(() => void) | undefined>(undefined)
   const [result, setResult] = useState<{
     appearance: Appearance
-    theme: FixedThemeMode
+    theme: ReaderTheme
   }>()
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)

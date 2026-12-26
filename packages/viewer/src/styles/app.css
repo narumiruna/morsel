@@ -48,29 +48,15 @@ summary {
   --focus-8: var(--theme-focus);
 }
 
-body:has(.morsel-theme[data-theme-mode="minimal"]) :is(.radix-themes, .tooltip),
+body:has(.morsel-theme[data-diagram-theme="minimal"]) :is(.radix-themes, .tooltip),
 .theme-swatch[data-swatch="minimal"] {
-  --color-background: #fff;
-  --gray-12: #1b222d;
-  --gray-11: #596576;
-  --gray-a5: #dfe4eb;
-  --theme-code-background: #f6f8fb;
-  --accent-11: #2855d9;
-  --accent-9: #283442;
   --radius-2: 8px;
   --radius-4: 14px;
   --heading-letter-spacing: -0.04em;
 }
 
-body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip),
+body:has(.morsel-theme[data-diagram-theme="drafting"]) :is(.radix-themes, .tooltip),
 .theme-swatch[data-swatch="drafting"] {
-  --color-background: #fcfdff;
-  --gray-12: #1c4367;
-  --gray-11: #45617c;
-  --gray-a5: #adc0cf;
-  --theme-code-background: #eaf3fb;
-  --accent-11: #075fba;
-  --accent-9: #105894;
   --radius-2: 0px;
   --heading-font-family: Consolas, "Liberation Mono", monospace;
   --heading-letter-spacing: -0.035em;
@@ -78,15 +64,8 @@ body:has(.morsel-theme[data-theme-mode="drafting"]) :is(.radix-themes, .tooltip)
   --article-h2-size: 1.25rem;
 }
 
-body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip),
+body:has(.morsel-theme[data-diagram-theme="gallery"]) :is(.radix-themes, .tooltip),
 .theme-swatch[data-swatch="gallery"] {
-  --color-background: #fcfaf5;
-  --gray-12: #352f2a;
-  --gray-11: #716254;
-  --gray-a5: #dcd5c9;
-  --theme-code-background: #f4eee3;
-  --accent-11: #943d20;
-  --accent-9: #994527;
   --radius-2: 2px;
   --radius-4: 2px;
   --heading-font-family: Georgia, "Times New Roman", serif;
@@ -96,15 +75,8 @@ body:has(.morsel-theme[data-theme-mode="gallery"]) :is(.radix-themes, .tooltip),
   --article-size: clamp(1.125rem, 1.05rem + 0.2vw, 1.1875rem);
 }
 
-body:has(.morsel-theme[data-theme-mode="reading"]) :is(.radix-themes, .tooltip),
+body:has(.morsel-theme[data-diagram-theme="reading"]) :is(.radix-themes, .tooltip),
 .theme-swatch[data-swatch="reading"] {
-  --color-background: #f6f9f4;
-  --gray-12: #254338;
-  --gray-11: #4c695c;
-  --gray-a5: #cadbd0;
-  --theme-code-background: #e4f0e6;
-  --accent-11: #276448;
-  --accent-9: #286149;
   --radius-2: 13px;
   --radius-4: 21px;
   --heading-font-family: Arial, sans-serif;
@@ -128,16 +100,10 @@ body:has(.morsel-theme[data-diagram-theme]) .radix-themes {
   --accent-12: var(--accent-11);
   --accent-a3: var(--theme-code-background);
   --accent-a11: var(--accent-11);
-  --accent-contrast: #fff;
   --radius-3: var(--radius-2);
   --radius-5: var(--radius-4);
   --radius-6: var(--radius-4);
   --default-font-family: Inter, "Helvetica Neue", Arial, sans-serif;
-}
-
-body:has(.morsel-theme:not([data-diagram-theme])) .radix-themes {
-  --article-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
-  --article-leading: 1.75;
 }
 
 .radix-themes .rt-Heading {
@@ -419,7 +385,7 @@ body:has(.morsel-theme:not([data-diagram-theme])) .radix-themes {
   font-size: clamp(1.9375rem, 1.5rem + 1.5vw, 2.75rem);
 }
 
-body:has(.morsel-theme[data-theme-mode="gallery"]) .markdown-document h1::before {
+body:has(.morsel-theme[data-diagram-theme="gallery"]) .markdown-document h1::before {
   content: "";
   display: inline-block;
   vertical-align: middle;
@@ -475,7 +441,7 @@ body:has(.morsel-theme[data-theme-mode="gallery"]) .markdown-document h1::before
 }
 
 .radix-themes.dark {
-  --syntax-comment: #8b949e;
+  --syntax-comment: var(--gray-11);
   --syntax-keyword: #ff7b72;
   --syntax-string: #a5d6ff;
   --syntax-title: #d2a8ff;
@@ -483,30 +449,6 @@ body:has(.morsel-theme[data-theme-mode="gallery"]) .markdown-document h1::before
   --syntax-meta: #79c0ff;
 
   color-scheme: dark;
-}
-
-body:has(.morsel-theme[data-theme-mode="sepia"]) .radix-themes,
-.theme-swatch[data-swatch="sepia"] {
-  --color-background: #f4ecd8;
-  --color-panel-solid: #fbf7ec;
-  --color-panel-translucent: rgb(251 247 236 / 92%);
-  --theme-code-background: #ede2c8;
-}
-
-body:has(.morsel-theme[data-theme-mode="sage"]) .radix-themes,
-.theme-swatch[data-swatch="sage"] {
-  --color-background: #edf3ea;
-  --color-panel-solid: #f8fbf6;
-  --color-panel-translucent: rgb(248 251 246 / 92%);
-  --theme-code-background: #e4ede1;
-}
-
-body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes,
-.theme-swatch[data-swatch="midnight"] {
-  --color-background: #0e171f;
-  --color-panel-solid: #14212b;
-  --color-panel-translucent: rgb(20 33 43 / 92%);
-  --theme-code-background: #172832;
 }
 
 .markdown-document code,
@@ -658,39 +600,6 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes,
   max-height: 16rem;
 }
 
-/* Follow the last successful frame, which can differ from the selected theme during a retry. */
-.diagram-card.diagram-legacy {
-  --ndv-background: #fff;
-  --ndv-foreground: #21201c;
-  --ndv-border: #0000001f;
-  --ndv-control: #0000000f;
-  --ndv-radius: 8px;
-  --ndv-focus: #c04b00;
-}
-
-.diagram-card.diagram-sepia {
-  --ndv-background: #fbf7ec;
-  --ndv-focus: #a36200;
-}
-
-.diagram-card.diagram-sage {
-  --ndv-background: #f8fbf6;
-  --ndv-focus: #208368;
-}
-
-.diagram-card:is(.diagram-dark, .diagram-midnight) {
-  --ndv-background: #111113;
-  --ndv-foreground: #eeeeec;
-  --ndv-border: #ffffff26;
-  --ndv-control: #ffffff12;
-  --ndv-focus: #ff8b3e;
-}
-
-.diagram-card.diagram-midnight {
-  --ndv-background: #14212b;
-  --ndv-focus: #4ccce6;
-}
-
 .diagram-loading {
   min-height: 8rem;
   margin-block: 1.5rem;
@@ -720,11 +629,6 @@ body:has(.morsel-theme[data-theme-mode="midnight"]) .radix-themes,
 
 .tooltip-arrow {
   fill: var(--gray-12, CanvasText);
-}
-
-body:has(.morsel-theme[data-appearance="dark"]) .tooltip {
-  --gray-12: CanvasText;
-  --color-background: Canvas;
 }
 
 @keyframes shimmer {

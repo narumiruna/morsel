@@ -24,90 +24,101 @@ function AppearanceValue() {
   )
 }
 
-describe("ThemeProvider appearance context", () => {
-  it.each([
-    ["minimal", "light", "blue", "slate"],
-    ["drafting", "light", "blue", "slate"],
-    ["gallery", "light", "bronze", "sand"],
-    ["reading", "light", "jade", "sage"],
-    ["light", "light", "orange", "sand"],
-    ["sepia", "light", "amber", "sand"],
-    ["sage", "light", "jade", "sage"],
-    ["dark", "dark", "orange", "sand"],
-    ["midnight", "dark", "cyan", "slate"],
-  ] as const)(
-    "restores the %s theme with %s appearance",
-    (mode, appearance, accentColor, grayColor) => {
-      const setDark = mockDeviceAppearance(appearance === "light")
-      localStorage.setItem("morsel-theme", mode)
-      const { container } = render(
-        <ThemeProvider>
-          <AppearanceValue />
-        </ThemeProvider>,
-      )
-
-      expect(screen.getByLabelText("Effective appearance")).toHaveTextContent(appearance)
-      const theme = container.querySelector(`[data-theme-mode="${mode}"]`)
-      expect(theme).toHaveAttribute("data-appearance", appearance)
-      expect(theme).toHaveAttribute("data-accent-color", accentColor)
-      expect(theme).toHaveAttribute("data-gray-color", grayColor)
-      setDark(appearance === "dark")
-      setDark(appearance === "light")
-      expect(screen.getByLabelText("Effective appearance")).toHaveTextContent(appearance)
-      expect(screen.getByLabelText("Diagram theme")).toHaveTextContent(mode)
-      expect(localStorage.getItem("morsel-theme")).toBe(mode)
-    },
+function renderTheme() {
+  return render(
+    <ThemeProvider>
+      <AppearanceValue />
+    </ThemeProvider>,
   )
+}
 
-  it.each([null, "invalid"])("uses Modern minimal for %s on a dark device", (stored) => {
-    const setDark = mockDeviceAppearance(true)
-    if (stored !== null) localStorage.setItem("morsel-theme", stored)
-    render(
-      <ThemeProvider>
-        <AppearanceValue />
-      </ThemeProvider>,
-    )
+function expectAppearance(theme: string, appearance: string) {
+  expect(screen.getByLabelText("Diagram theme")).toHaveTextContent(theme)
+  expect(screen.getByLabelText("Effective appearance")).toHaveTextContent(appearance)
+}
 
-    expect(screen.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
-    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("minimal")
-    setDark(false)
-    setDark(true)
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+describe("ThemeProvider", () => {
+  it.each([
+    ["minimal", "minimal", "light", "blue", "slate"],
+    ["drafting", "drafting", "light", "blue", "slate"],
+    ["gallery", "gallery", "light", "bronze", "sand"],
+    ["reading", "reading", "light", "jade", "sage"],
+    ["light", "minimal", "light", "blue", "slate"],
+    ["sepia", "gallery", "light", "bronze", "sand"],
+    ["sage", "reading", "light", "jade", "sage"],
+    ["dark", "minimal", "dark", "blue", "slate"],
+    ["midnight", "drafting", "dark", "blue", "slate"],
+  ])("maps %s to %s + %s without rewriting storage", (stored, theme, mode, accent, gray) => {
+    const setDark = mockDeviceAppearance(mode === "light")
+    localStorage.setItem("morsel-theme", stored)
+    const { container } = renderTheme()
+    const root = container.querySelector(`[data-diagram-theme="${theme}"]`)
+    expect(root).toHaveAttribute("data-theme-mode", mode)
+    expect(root).toHaveAttribute("data-appearance", mode)
+    expect(root).toHaveAttribute("data-accent-color", accent)
+    expect(root).toHaveAttribute("data-gray-color", gray)
+    expectAppearance(theme, mode)
+    setDark(mode === "dark")
+    setDark(mode === "light")
+    expectAppearance(theme, mode)
     expect(localStorage.getItem("morsel-theme")).toBe(stored)
   })
 
-  it("updates the diagram theme even when the appearance stays light", async () => {
-    render(
-      <ThemeProvider>
-        <AppearanceValue />
-      </ThemeProvider>,
-    )
-    const user = userEvent.setup()
-    await user.click(screen.getByRole("radio", { name: "Modern gallery" }))
-    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("gallery")
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
-    expect(localStorage.getItem("morsel-theme")).toBe("gallery")
-
-    await user.click(screen.getByRole("radio", { name: "Light" }))
-    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("light")
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
+  it.each([
+    null,
+    "system",
+    "invalid",
+    "null",
+    '{"theme":"studio","mode":"light"}',
+    '{"theme":"gallery","mode":"bad"}',
+  ])("uses Minimal + System for %s and follows the device without persisting it", (stored) => {
+    const setDark = mockDeviceAppearance(true)
+    if (stored !== null) localStorage.setItem("morsel-theme", stored)
+    renderTheme()
+    expect(screen.getByRole("radio", { name: "Minimal" })).toBeChecked()
+    const system = screen.getByRole("radio", { name: "System" })
+    expect(system).toBeChecked()
+    expect(system).toHaveAccessibleDescription("Now: Dark")
+    expectAppearance("minimal", "dark")
+    setDark(false)
+    expectAppearance("minimal", "light")
+    expect(system).toHaveAccessibleDescription("Now: Light")
+    expect(localStorage.getItem("morsel-theme")).toBe(stored)
   })
 
-  it("resolves System to the current device palette for the diagram frame", () => {
-    const setDark = mockDeviceAppearance(true)
-    localStorage.setItem("morsel-theme", "system")
-    render(
-      <ThemeProvider>
-        <AppearanceValue />
-      </ThemeProvider>,
-    )
-
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("dark")
-    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("dark")
+  it("retains the selected theme when switching between automatic and fixed modes", async () => {
+    const setDark = mockDeviceAppearance(false)
+    const user = userEvent.setup()
+    renderTheme()
+    await user.click(screen.getByRole("radio", { name: "Gallery" }))
+    expectAppearance("gallery", "light")
+    setDark(true)
+    expectAppearance("gallery", "dark")
+    await user.click(screen.getByRole("radio", { name: "Light" }))
     setDark(false)
-    expect(screen.getByLabelText("Effective appearance")).toHaveTextContent("light")
-    expect(screen.getByLabelText("Diagram theme")).toHaveTextContent("light")
-    expect(localStorage.getItem("morsel-theme")).toBe("system")
+    setDark(true)
+    expectAppearance("gallery", "light")
+    await user.click(screen.getByRole("radio", { name: "Reading" }))
+    expectAppearance("reading", "light")
+    expect(localStorage.getItem("morsel-theme")).toBe(
+      JSON.stringify({ theme: "reading", mode: "light" }),
+    )
+    await user.click(screen.getByRole("radio", { name: "System" }))
+    expectAppearance("reading", "dark")
+    expect(localStorage.getItem("morsel-theme")).toBe(
+      JSON.stringify({ theme: "reading", mode: "system" }),
+    )
+  })
+
+  it("restores a saved pair and reacts to changes from other tabs", () => {
+    mockDeviceAppearance(false)
+    localStorage.setItem("morsel-theme", JSON.stringify({ theme: "gallery", mode: "dark" }))
+    renderTheme()
+    expectAppearance("gallery", "dark")
+    localStorage.setItem("morsel-theme", JSON.stringify({ theme: "drafting", mode: "system" }))
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "morsel-theme" }))
+    })
+    expectAppearance("drafting", "light")
   })
 })

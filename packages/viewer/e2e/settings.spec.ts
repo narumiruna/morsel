@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { checkAxe, expectAppearance, palettes } from "./appearance"
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/v1/account", (route) =>
@@ -45,10 +46,18 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
 }
 
-async function selectTheme(page: Page, value: string) {
-  const preference = page.getByRole("radio", { name: value, exact: true })
-  await preference.check()
-  await expect(preference).toBeChecked()
+function preference(page: Page, name: string) {
+  return page.getByRole("radio", { name, exact: true })
+}
+
+async function selectPreference(page: Page, name: string) {
+  const radio = preference(page, name)
+  await radio.check()
+  await expect(radio).toBeChecked()
+}
+
+function savedTheme(page: Page) {
+  return page.evaluate(() => localStorage.getItem("morsel-theme"))
 }
 
 test("guest navigation distinguishes keyboard focus from the current page after Back", async ({
@@ -118,8 +127,19 @@ test("loads and reloads guest preferences with only an account identity request"
 
   await page.goto("/settings")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  const themes = page.getByRole("group", { name: "Theme" })
-  await expect(themes).toBeVisible()
+  const modes = page.getByRole("group", { name: "Mode", exact: true })
+  const themes = page.getByRole("group", { name: "Theme", exact: true })
+  for (const [group, names] of [
+    [modes, ["System", "Light", "Dark"]],
+    [themes, ["Minimal", "Drafting", "Gallery", "Reading"]],
+  ] as const) {
+    await expect(group).toBeVisible()
+    const radios = group.getByRole("radio")
+    await expect(radios).toHaveCount(names.length)
+    for (const [index, name] of names.entries()) {
+      await expect(radios.nth(index)).toHaveAccessibleName(name)
+    }
+  }
   await expect(page.getByRole("heading", { name: "Mermaid styles" })).toHaveCount(0)
   const header = page.getByRole("banner")
   await expect(header.getByRole("link", { name: "Settings", exact: true })).toBeVisible()
@@ -127,19 +147,11 @@ test("loads and reloads guest preferences with only an account identity request"
   await expect(header.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
 
   await expect(page.getByRole("combobox")).toHaveCount(0)
-  await expect(themes.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
-  await expect(themes.locator("label")).toHaveText([
-    "Modern minimal",
-    "Architectural drafting",
-    "Modern gallery",
-    "Soft reading",
-    "System",
-    "Light",
-    "Sepia",
-    "Sage",
-    "Dark",
-    "Midnight",
-  ])
+  await expect(preference(page, "System")).toBeChecked()
+  await expect(preference(page, "Minimal")).toBeChecked()
+  await expect(modes.locator("legend")).toContainText("Light")
+  await expectAppearance(page, "minimal", "system", "light")
+  expect(await savedTheme(page)).toBeNull()
   const preview = page.getByRole("region", { name: "Theme preview" })
   await expect(preview.locator(".node > rect")).toHaveCount(3)
   const listBox = await themes.boundingBox()
@@ -152,8 +164,9 @@ test("loads and reloads guest preferences with only an account identity request"
   })
 
   await expect.poll(() => apiRequests).toContain("/v1/account")
-  await selectTheme(page, "Sepia")
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sepia")
+  await selectPreference(page, "Reading")
+  const saved = JSON.stringify({ theme: "reading", mode: "system" })
+  expect(await savedTheme(page)).toBe(saved)
   const identity = page.waitForResponse("**/v1/account")
   releaseIdentity()
   expect((await identity).status()).toBe(200)
@@ -164,73 +177,75 @@ test("loads and reloads guest preferences with only an account identity request"
   await page.reload()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-  await expect(themes.getByRole("radio", { name: "Sepia" })).toBeChecked()
-  await selectTheme(page, "System")
+  await expect(preference(page, "Reading")).toBeChecked()
+  await expect(preference(page, "System")).toBeChecked()
+  await expectAppearance(page, "reading", "system", "light")
+  await expect(preview).toContainText("Light")
   await page.emulateMedia({ colorScheme: "dark" })
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
-  await expect(preview).toContainText("System (Dark)")
+  await expectAppearance(page, "reading", "system", "dark")
+  await expect(modes.locator("legend")).toContainText("Dark")
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark")
+  await expect(preview).toContainText("Reading")
+  await expect(preview).toContainText("Dark")
+  expect(await savedTheme(page)).toBe(saved)
   await page.reload()
   await expect(page).toHaveURL(/\/settings$/)
-  await expect(themes.getByRole("radio", { name: "System" })).toBeChecked()
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "dark")
+  await expect(preference(page, "System")).toBeChecked()
+  await expectAppearance(page, "reading", "system", "dark")
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
 
-test("updates the preview and saves each keyboard selection without a confirmation step", async ({
-  page,
-}) => {
+test("tabs from Mode to Theme and saves each arrow-key selection immediately", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.addInitScript(() => localStorage.setItem("morsel-theme", "sage"))
   await page.goto("/settings")
   const preview = page.getByRole("region", { name: "Theme preview" })
-  await selectTheme(page, "Soft reading")
-  await expect(preview).toContainText("Hand-drawn")
-  await expect(preview.locator(".node:has(path)")).toHaveCount(3)
+  await page.getByRole("link", { name: "Security", exact: true }).press("Tab")
+  await expect(preference(page, "Light")).toBeFocused()
+  await expect(preference(page, "Reading")).toBeChecked()
+  expect(await savedTheme(page)).toBe("sage")
   await page.keyboard.press("ArrowUp")
-  const gallery = page.getByRole("radio", { name: "Modern gallery" })
-  await expect(gallery).toBeChecked()
-  await expect(gallery).toBeFocused()
-  await expect(preview).toContainText("Modern gallery")
-  await expect(preview).toContainText("Classic")
-  expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("gallery")
-  await expect(preview.locator(".node > rect")).toHaveCount(3)
+  await expect(preference(page, "System")).toBeFocused()
+  await expect(preference(page, "System")).toBeChecked()
+  await expect(preview).toContainText("Dark")
+  expect(await savedTheme(page)).toBe(JSON.stringify({ theme: "reading", mode: "system" }))
+
+  await page.keyboard.press("Tab")
+  await expect(preference(page, "Reading")).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(preference(page, "Gallery")).toBeFocused()
+  await expect(preference(page, "Gallery")).toBeChecked()
+  await expect(preference(page, "System")).toBeChecked()
+  await expect(preview).toContainText("Gallery")
+  expect(await savedTheme(page)).toBe(JSON.stringify({ theme: "gallery", mode: "system" }))
 })
 
-for (const [label, mode, paper, accent, font] of [
-  ["Modern minimal", "minimal", "rgb(255, 255, 255)", "rgb(40, 85, 217)", /Inter/],
-  ["Architectural drafting", "drafting", "rgb(252, 253, 255)", "rgb(7, 95, 186)", /monospace/],
-  ["Modern gallery", "gallery", "rgb(252, 250, 245)", "rgb(148, 61, 32)", /Georgia/],
-  ["Soft reading", "reading", "rgb(246, 249, 244)", "rgb(39, 100, 72)", /^Arial/],
-] as const) {
-  test(`${label} themes Settings, the example and the reader on a dark device`, async ({
-    page,
-  }) => {
+for (const [label, mode, paper, accent, font] of palettes) {
+  test(`${label} in ${mode} mode styles Settings, the preview and the reader`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 })
-    await page.emulateMedia({ colorScheme: "dark" })
+    await page.emulateMedia({ colorScheme: mode === "Light" ? "dark" : "light" })
     await mockShare(
       page,
       token,
-      "# Reader\n\n[Link](/)\n\n> Note\n\n`Code`\n\n| Table |\n| --- |\n| Cell |",
+      "# Reader\n\n[Link](/)\n\n> Note\n\n`Code`\n\n| Table |\n| --- |\n| Cell |\n\n```js\nconst 值 = 42 // 註解\n```",
     )
     await page.goto("/settings")
-    const theme = page.getByRole("radio", { name: label, exact: true })
-    const root = page.locator(".morsel-theme")
-    await expect(page.getByRole("radio", { name: "Modern minimal" })).toBeChecked()
-    await expect(root).toHaveAttribute("data-appearance", "light")
-    if (mode === "minimal") await selectTheme(page, "System")
-    await selectTheme(page, label)
-    await page.reload()
-    await expect(theme).toBeChecked()
-    await expect(root).toHaveAttribute("data-theme-mode", mode)
-    await expect(page.locator("html")).toHaveCSS("color-scheme", "light")
-    await expect(root).toHaveCSS("background-color", paper)
+    await selectPreference(page, mode)
+    await selectPreference(page, label)
+    await expect(page.locator("html")).toHaveCSS("color-scheme", mode.toLowerCase())
+    await expect(page.locator(".morsel-theme")).toHaveCSS("background-color", paper)
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-family", font)
 
-    await page.getByRole("link", { name: "Security", exact: true }).focus()
-    await page.keyboard.press("Tab")
+    await preference(page, mode).press("Tab")
+    const theme = preference(page, label)
     await expect(theme).toBeFocused()
-    const option = page.locator("label").filter({ has: theme })
+    const option = page.locator(".theme-option").filter({ has: theme })
     await expect(option).toHaveCSS("outline-color", accent)
     await expect(option).toHaveCSS("outline-style", "solid")
     const preview = page.getByRole("region", { name: "Theme preview" })
+    await expect(preview).toContainText(label)
+    await expect(preview).toContainText(mode)
+    await expect(preview).toContainText("Classic")
     await expect(preview.getByRole("heading")).toHaveCSS("font-family", font)
     await expect(preview.getByRole("link")).toHaveCSS("color", accent)
     const svg = preview.locator(".preview-diagram svg")
@@ -245,6 +260,7 @@ for (const [label, mode, paper, accent, font] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 
     await page.goto(`/s/${token}`)
+    await expectAppearance(page, label.toLowerCase(), mode.toLowerCase())
     const article = page.getByRole("article")
     await expect(article.getByRole("heading")).toHaveCSS("font-family", font)
     await expect(article.getByRole("link")).toHaveCSS("color", accent)
@@ -253,11 +269,34 @@ for (const [label, mode, paper, accent, font] of [
       .locator("blockquote")
       .evaluate((node) => getComputedStyle(node).backgroundColor)
     expect(surface).not.toBe(paper)
-    await expect(article.locator("code")).toHaveCSS("background-color", surface)
+    await expect(article.locator("p code")).toHaveCSS("background-color", surface)
+    await expect(article.locator(".hljs-comment")).toBeVisible()
+    await checkAxe(page)
     await expect(article.getByRole("columnheader")).toHaveCSS("background-color", surface)
     await page.getByRole("button", { name: "Show raw Markdown" }).click()
     await expect(page.locator(".raw-markdown")).toHaveCSS("background-color", surface)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  })
+}
+
+for (const [stored, theme, mode] of [
+  ["minimal", "minimal", "light"],
+  ["drafting", "drafting", "light"],
+  ["gallery", "gallery", "light"],
+  ["reading", "reading", "light"],
+  ["system", "minimal", "system"],
+  ["light", "minimal", "light"],
+  ["dark", "minimal", "dark"],
+  ["sepia", "gallery", "light"],
+  ["sage", "reading", "light"],
+  ["midnight", "drafting", "dark"],
+] as const) {
+  test(`reads the legacy ${stored} preference without rewriting it`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: mode === "dark" ? "light" : "dark" })
+    await page.addInitScript((value) => localStorage.setItem("morsel-theme", value), stored)
+    await page.goto("/")
+    await expectAppearance(page, theme, mode, mode === "system" ? "dark" : mode)
+    expect(await savedTheme(page)).toBe(stored)
   })
 }
 
@@ -272,13 +311,13 @@ test("keeps preferences usable on Settings when the identity check is offline", 
   await page.goto("/settings")
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
   await expect.poll(() => apiRequests).toContain("/v1/account")
-  await selectTheme(page, "Sage")
+  await selectPreference(page, "Reading")
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole("button", { name: "Sign in with passkey" })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole("radio", { name: "Sage" })).toBeChecked()
+  await expect(preference(page, "Reading")).toBeChecked()
   await expect(page).toHaveURL(/\/settings$/)
   expect([...new Set(apiRequests)]).toEqual(["/v1/account"])
 })
@@ -286,40 +325,39 @@ test("keeps preferences usable on Settings when the identity check is offline", 
 test("persists the theme and its Mermaid default across documents, routes, and reloads", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" })
   await mockShare(page)
   await mockShare(page, otherToken)
   await page.goto(`/s/${token}`)
   const diagram = page.locator(".mermaid-diagram")
-  const themeRoot = page.locator(".morsel-theme")
+  const expectReading = async () => {
+    await expectAppearance(page, "reading", "system", "light")
+    await expect(diagram.locator(".node > rect")).toHaveCount(2)
+  }
   await expect(diagram).toBeVisible()
 
   await openSettings(page)
-  await selectTheme(page, "Soft reading")
-  expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("reading")
+  await selectPreference(page, "Reading")
   expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
-  await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
-
+  await expectReading()
   await page.reload()
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
-  await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
+  await expectReading()
   await page.goto(`/s/${otherToken}`)
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "reading")
-  await expect(diagram.locator(".node:has(path)")).toHaveCount(2)
+  await expectReading()
 
   await openSettings(page)
-  const theme = page.getByRole("radio", { name: "Soft reading" })
+  const theme = preference(page, "Reading")
   await expect(theme).toBeChecked()
   await page.reload()
   await expect(theme).toBeChecked()
-  await selectTheme(page, "System")
-  expect(await page.evaluate(() => localStorage.getItem("morsel-theme"))).toBe("system")
+  await selectPreference(page, "Dark")
+  expect(await savedTheme(page)).toBe(JSON.stringify({ theme: "reading", mode: "dark" }))
   expect(await page.evaluate(() => localStorage.getItem("morsel-mermaid-look"))).toBeNull()
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/s/${otherToken}$`))
-  await expect(themeRoot).toHaveAttribute("data-theme-mode", "system")
+  await expectAppearance(page, "reading", "dark")
   await expect(diagram).toBeVisible()
   await expect(diagram.locator(".node > rect")).toHaveCount(2)
 })
@@ -337,15 +375,19 @@ test.describe("mobile Appearance", () => {
     await settings.press("Enter")
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
 
-    const themes = page.getByRole("group", { name: "Theme" })
-    const theme = themes.getByRole("radio", { name: "Sage" })
+    const themes = page.getByRole("group", { name: "Theme", exact: true })
+    const dark = preference(page, "Dark")
+    const theme = preference(page, "Reading")
+    await dark.tap()
     await theme.tap()
+    await expect(dark).toBeChecked()
     await expect(theme).toBeChecked()
     const preview = page.getByRole("region", { name: "Theme preview" })
-    await expect(preview).toContainText("Sage")
+    await expect(preview).toContainText("Reading")
+    await expect(preview).toContainText("Dark")
     await expect(preview.locator(".node > rect")).toHaveCount(3)
     const [first, second] = await themes
-      .locator("label")
+      .locator(".theme-option")
       .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect()))
     expect(first.top).toBe(second.top)
     expect(first.right).toBeLessThanOrEqual(second.left)
@@ -365,12 +407,13 @@ test.describe("mobile Appearance", () => {
 
     await page.goBack()
     await expect(page).toHaveURL(new RegExp(`/s/${token}$`))
-    await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "sage")
+    await expectAppearance(page, "reading", "dark")
     await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
     await expect(settings).toBeVisible()
     await page.goForward()
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
     await expect(theme).toBeChecked()
+    await expect(dark).toBeChecked()
   })
 })
 
@@ -383,7 +426,8 @@ for (const width of [1280, 375]) {
     await page.goto(`/s/${token}`)
     await expect(page.locator(".diagram-card")).toHaveCount(2)
     await openSettings(page)
-    await selectTheme(page, "Midnight")
+    await selectPreference(page, "Drafting")
+    await selectPreference(page, "Dark")
     await page.goBack()
     await expect(page.locator(".diagram-card")).toHaveCount(2)
     await expect(page.locator(".mermaid-diagram .node > rect")).toHaveCount(2)
@@ -461,7 +505,7 @@ for (const routeKind of ["path", "hash"] as const) {
     expect(reads).toBe(1)
 
     await openSettings(page)
-    await selectTheme(page, "Dark")
+    await selectPreference(page, "Dark")
     await page.goBack()
     await expect(page).toHaveURL(documentURL)
     await expect(page.getByRole("heading", { name: "Settings fixture" })).toBeVisible()

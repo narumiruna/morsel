@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, type Locator, type Page, test } from "@playwright/test"
-import { appearances, checkAxe, useAppearance } from "./appearance"
+import { appearances, checkAxe, expectAppearance, palettes, useAppearance } from "./appearance"
 
 async function requireBoundingBox(locator: Locator, description: string) {
   const box = await locator.boundingBox()
@@ -301,7 +301,7 @@ test("Gist actions follow keyboard selection in Raw without another GitHub reque
   await expect(banner.getByRole("status")).toHaveText("URL copied")
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readerURL)
   await banner.getByRole("link", { name: "Settings" }).click()
-  await page.getByRole("radio", { name: "Modern gallery" }).check()
+  await page.getByRole("radio", { name: "Gallery", exact: true }).check()
   await page.goBack()
   await expect(fileSelector).toContainText("charts.md")
   await expect(page.getByRole("heading", { name: "Gist Charts" })).toBeVisible()
@@ -342,20 +342,12 @@ test("applies custom panel colors to portaled selectors", async ({ page }) => {
     locator.evaluate((element) =>
       getComputedStyle(element).getPropertyValue("--color-panel-solid").trim(),
     )
-  for (const [label, mode, legacyColor] of [
-    ["Modern minimal", "minimal"],
-    ["Architectural drafting", "drafting"],
-    ["Modern gallery", "gallery"],
-    ["Soft reading", "reading"],
-    ["Sepia", "sepia", "#fbf7ec"],
-    ["Sage", "sage", "#f8fbf6"],
-    ["Midnight", "midnight", "#14212b"],
-  ] as const) {
+  for (const [theme, mode] of palettes) {
     await page.getByRole("link", { name: "Settings", exact: true }).click()
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible()
-    await page.getByRole("radio", { name: label, exact: true }).check()
-    await expect(themeRoot).toHaveAttribute("data-theme-mode", mode)
-    const expected = legacyColor ?? (await panelColor(themeRoot))
+    await page.getByRole("radio", { name: mode, exact: true }).check()
+    await page.getByRole("radio", { name: theme, exact: true }).check()
+    await expectAppearance(page, theme.toLowerCase(), mode.toLowerCase())
+    const expected = await panelColor(themeRoot)
     expect(expected).not.toBe("")
 
     await page.goBack()
@@ -376,10 +368,10 @@ const readerViewports = [
 
 for (const viewport of readerViewports) {
   const { width } = viewport
-  for (const theme of ["light", "dark"]) {
-    test(`Gist file picker fits ${width}px in ${theme} mode`, async ({ page }, testInfo) => {
+  for (const mode of ["Light", "Dark"] as const) {
+    test(`Gist file picker fits ${width}px in ${mode} mode`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
-      await page.addInitScript((mode) => localStorage.setItem("morsel-theme", mode), theme)
+      await useAppearance(page, `Minimal-${mode}`)
       const filenames = [
         "01-flow-and-growth.md",
         "02-system-and-distribution.md",
@@ -469,8 +461,7 @@ test("one Markdown header keeps actions keyboard accessible across widths on the
   await page.emulateMedia({ colorScheme: "dark" })
   await page.goto(`/#/s/${token}`)
   await expect(page.getByRole("heading", { name: "Browser smoke" })).toBeVisible()
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-theme-mode", "minimal")
-  await expect(page.locator(".morsel-theme")).toHaveAttribute("data-appearance", "light")
+  await expectAppearance(page, "minimal", "system", "dark")
   const banner = page.getByRole("banner")
   await expect(banner.getByText("View 1")).toBeVisible()
   await expect(banner.getByText("0 remaining")).toBeVisible()
