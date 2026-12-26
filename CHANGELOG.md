@@ -1,5 +1,11 @@
 # @narumitw/morsel
 
+## 0.7.0
+
+### Minor Changes
+
+- Share interactive, self-contained HTML through the web UI, REST API, MCP and TypeScript client. Existing shares remain Markdown.
+
 ## 0.6.0
 
 ### Minor Changes
