@@ -26,13 +26,14 @@ func TestMigrateRunsResumableLabelsOnlyForApplicableSchema(t *testing.T) {
 	if err := migrate(ctx, pool, migrations.Up, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, pool, migrations.Down, 6); err != nil {
+	// Roll back past the label migration even when new migrations are added.
+	steps := testdb.Count(t, pool, "SELECT count(*) FROM schema_migrations WHERE version > 7")
+	if err := migrate(ctx, pool, migrations.Down, int(steps)); err != nil {
 		t.Fatal(err)
 	}
-	if err := migrate(ctx, pool, migrations.Down, 1); err != nil {
-		t.Fatal(err)
+	if version := testdb.Count(t, pool, "SELECT max(version) FROM schema_migrations"); version != 7 {
+		t.Fatalf("rolled back to schema %d, want 7 before restoring labels", version)
 	}
-	// Target version seven: do not query the version-eight label column.
 	if err := migrate(ctx, pool, migrations.Up, 1); err != nil {
 		t.Fatal(err)
 	}
